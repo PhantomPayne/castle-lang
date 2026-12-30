@@ -17,35 +17,27 @@ jobs:
   check:
     name: Check (full)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: true
+          prune-cache: true
+          ignore-nothing-to-cache: true
 
-      - name: Set up Python
-        run: uv python install
-
-      - name: Set up pnpm
-        if: hashFiles('site/pnpm-lock.yaml') != ''
-        uses: pnpm/action-setup@v4
+      - name: Set up pnpm and Node.js
+        if: hashFiles('site/package.json') != ''
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          version: 10
-
-      - name: Set up Node.js
-        if: hashFiles('site/pnpm-lock.yaml') != ''
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: pnpm
-          cache-dependency-path: site/pnpm-lock.yaml
-
-      - name: Install site dependencies
-        if: hashFiles('site/pnpm-lock.yaml') != ''
-        run: pnpm --dir site install --frozen-lockfile
+          working-directory: site
+          runtime: node@24
+          cache: true
+          require-lockfile: true
 
       - name: Run full verification gate
         run: ./scripts/check.sh full
