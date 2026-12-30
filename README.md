@@ -11,7 +11,7 @@ This repository is being built up incrementally via reviewed pull requests:
 |---|---|
 | `spec/` | Normative language specification, charter, threat model, and language ADRs *(arriving via PR)* |
 | `design/` | Compiler and runtime architecture docs and systems ADRs *(arriving via PR)* |
-| `handbook/` | Writing rubric, workflows, threat-modeling process, and process ADRs *(arriving via PR)* |
+| `handbook/` | Writing rubric ([`writing.md`](handbook/writing.md)), ADR template, threat-modeling process, and process ADRs ([`adrs/`](handbook/adrs/README.md)) |
 | `conformance/` | Generated conformance matrix (`CONFORMANCE.md`) and scenario suites |
 | `site/` | Astro Starlight documentation site and landing page *(arriving via PR)* |
 | `scripts/` | Verification gates (`check.sh`, `doclint.py`, `docstatus.py`, `ratchet.py`, `conformance_matrix.py`) |

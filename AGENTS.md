@@ -39,6 +39,13 @@ components.
 8. **Stay inside context-window budgets.** `scripts/ratchet.py` enforces file
    limits and aggregate `spec/` and `skills/castle/` budgets.
 
+## Process Guides
+
+- [`handbook/writing.md`](handbook/writing.md) — Diátaxis kinds, doc tags, anti-slop rules, and 15–16 KB split pattern
+- [`handbook/adr-template.md`](handbook/adr-template.md) — ADR template and 6-question gate
+- [`handbook/threat-modeling.md`](handbook/threat-modeling.md) — claim-first threat-modeling process and **Don't Over-Promise** check
+- [`handbook/adrs/README.md`](handbook/adrs/README.md) — documentation and process ADRs
+
 ## Verification Gate
 
 Run before ending any session (see [README.md](README.md) and

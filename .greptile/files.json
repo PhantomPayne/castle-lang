@@ -3,6 +3,10 @@
     {
       "path": "AGENTS.md",
       "description": "Contributor and agent router defining Castle knowledge altitudes and non-negotiable disciplines"
+    },
+    {
+      "path": "handbook/writing.md",
+      "description": "Writing rubric, Diátaxis kinds, doc metadata tags, and anti-slop rules for Castle documentation"
     }
   ]
 }
