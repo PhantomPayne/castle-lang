@@ -1,0 +1,135 @@
+<!-- doc: kind=process craft=co-focused certainty=settled -->
+
+# Writing Guide & Doc Rubric
+
+Good technical docs explain how Castle works with concrete code and honest
+trade-offs. Cut warm-ups, slogans, and filler.
+
+## 1. Diátaxis: One Job Per Page
+
+Give every page a single reader mindset and cross-link to the other jobs instead
+of writing "kitchen-sink" pages:
+
+| `kind` | Reader Mindset | Castle Home | Rule |
+|---|---|---|---|
+| `pitch` | Deciding whether to care | `README.md`, `site/src/pages/index.astro` | Lead with the problem, real code, comparisons, and tradeoffs |
+| `tutorial` | Learning by doing | `guide/tour.md`, `guide/tutorials/` | Linear, repeatable, zero dead ends |
+| `how-to` | Solving one task | `guide/how-to/`, `skills/castle/SKILL.md` | Assume competence; jump straight to the steps |
+| `reference` | Looking up an exact fact | `spec/core/`, `spec/diagnostics.md`, `spec/glossary.md`, `castle-card.md` | Dry, complete, consistent tables and rules |
+| `explanation` | Understanding *why* and tradeoffs | `spec/00-charter.md`, `spec/THREAT_MODEL.md`, `design/*.md`, `spec/adrs/*.md`, `design/adrs/*.md`, `handbook/adrs/*.md` | Architecture, mental models, honest limits |
+| `process` | Working on Castle itself | `handbook/` | Checklists, workflows, milestones, rubrics |
+
+Do not pre-build empty folders for every quadrant. Add a folder only when a real
+page goes in it. For languages, a short runnable Tour bridges the homepage to
+the dry Reference.
+
+## 2. Show, Don't Announce
+
+Apply these rules whenever drafting or revising docs:
+
+1. **Code and compiler output first.** Show a 10-line Castle snippet, an error
+   message, or a `.facts.lock` diff before explaining the rule behind it. Skip
+   `Hello, World!`; pick an example that shows what makes Castle different.
+2. **Start on the subject.** Delete throat-clearing and meta-prose openers
+   (`"This document defines..."`, `"This directory holds..."`, `"Before we dive
+   in..."`, `"In this section..."`).
+3. **Avoid AI syntactic tells.**
+   - Drop binary reframes (`"It's not just X; it's Y"`). State what it does.
+   - Drop dramatic three-word fragments (`"Fast. Safe. Clean."`).
+   - Use commas or parentheses instead of stacking em-dashes.
+   - Drop empty filler words: `leverage`, `utilize`, `delve`, `seamless`,
+     `robust`, `comprehensive`, `crucial`, `fundamentally`.
+4. **Name the real actor and enforcer.** Write *"the compiler checks the
+   closure"*, not *"closure checking is ensured"*. Keep compiler, shipped host,
+   custom host, toolchain, and optional policy distinct, and never claim a
+   stronger outcome than that actor controls (for example, write *"gives the
+   host controls"* rather than *"bounds every host"*, and *"checks passed"*
+   rather than *"checks ran"*).
+5. **Compare against tools readers already know.** When introducing an
+   unfamiliar concept, anchor it in one or two sentences: Lean/Rattle for
+   evidence, Koka/Blood/Deno for capabilities, Semgrep/CodeQL for rules,
+   TigerBeetle for simulation.
+6. **Skip committee legalese.** Plain, concrete English keeps full normative
+   force with half the friction. Cut abstract filler nouns (*"trust
+   projections"*, *"concrete instruments"*) even in `spec/`.
+7. **Match detail to altitude — say less to fix over-claims.** Directional docs
+   (`spec/00-charter.md`) state *what* and *why* in plain English; mechanisms
+   belong in `spec/core/` and `design/`; evaluation gates belong in
+   `handbook/`. Lead headings with plain English (`What → Why → How`) before
+   Castle-specific terms, and remove misplaced mechanisms instead of bolting on
+   defensive footnotes.
+8. **Make structure scannable, and split before hitting the 20 KB cap.**
+   Promote dense multi-idea paragraphs into `###` subsections so the Table of
+   Contents tells the story. Around 15–16 KB, split a growing doc into a
+   scannable index plus focused sub-docs instead of compressing prose into
+   shorthand (see
+   [adrs/0001-compacted-spec-and-knowledge-altitudes.md](adrs/0001-compacted-spec-and-knowledge-altitudes.md)
+   for why we use an overview index + linked sub-docs instead of raising caps or
+   compressing prose).
+
+## 3. Two-Axis Doc Tracking (`kind`, `craft`, `certainty`)
+
+Every authored Markdown file under `spec/`, `design/`, `guide/`, `handbook/`,
+and `skills/` begins with one HTML comment (placed directly after closing `---`
+YAML frontmatter when a file has frontmatter, such as `skills/castle/SKILL.md`):
+
+```markdown
+<!-- doc: kind=<kind> craft=<craft> certainty=<certainty> -->
+```
+
+| Axis | Values | Meaning |
+|---|---|---|
+| `kind` | `pitch`, `tutorial`, `how-to`, `reference`, `explanation`, `process` | Primary Diátaxis job of the page |
+| `craft` | `ai-draft` | AI-generated scaffold with little or no human review; treat prose as placeholder |
+| | `co-rough` | Quick pass together (direction checked, not line-edited) |
+| | `co-focused` | Worked through closely together (examples, structure, wording reviewed) |
+| | `hand-written` | Written or line-edited directly by the owner |
+| `certainty` | `exploring` | Open idea; syntax or semantics may change substantially |
+| | `likely` | Direction looks right, details still need probing or code |
+| | `settled` | Ruled design; changes go through a decision record |
+| | `implemented` | Built, executed, and passing conformance tests |
+
+How tooling uses these tags:
+
+- `uv run --no-sync python scripts/docstatus.py` lists every tracked doc with
+  counts per `craft` and `certainty` level (supports `--filter craft=ai-draft`).
+- `scripts/doclint.py` validates header syntax on every authored doc and turns
+  on anti-slop checks strictly for `craft=co-focused` and `craft=hand-written`.
+- The Starlight site strips the comment and automatically displays a compact
+  status notice on full-page embeds whose `craft` is `ai-draft` or whose
+  `certainty` is `exploring`.
+- **Intentional `co-rough` / `likely` is a feature.** Leave docs outside your
+  deepest domain expertise (or awaiting implementation feedback) at `co-rough`
+  / `likely` so `docstatus.py` keeps them visible for a dedicated pass.
+- **Pilot new process docs before settling.** Start a new `handbook/` process
+  guide at `certainty=likely` and bump it to `settled` only after it survives
+  one real end-to-end run.
+- **Keep verification evidence separate.** Execution evidence states (such as
+  `Specified → Executable → Verified` falsifiers in
+  [`threat-modeling.md`](threat-modeling.md)) stay independent of prose `craft`
+  and `certainty`.
+
+## 4. Laws in `spec/`, Corner Cases as BDD Scenarios
+
+Keep `spec/core/*.md` short and principle-first: state each rule and *why* it
+exists without sprawling "except when..." paragraphs. Put corner-case rulings
+in `conformance/` as runnable `.castle` scenarios with `@scenario`, `@rule`,
+`@stage`, `@expect`, `@hint`, and `@why`, then surface them on the docs site
+with `<Scenarios rule="section.topic.*" />`.
+
+## 5. Promotion Checklist (`ai-draft` → `co-focused` / `hand-written`)
+
+Before bumping a doc's `craft` tag to `co-focused` or `hand-written`:
+
+1. Confirm the page serves exactly one Diátaxis `kind`.
+2. Delete every throat-clearing or meta-prose opener.
+3. Put real code, compiler output, or a concrete diff near the top.
+4. For high-stakes docs, run an unanchored fresh-context critique
+   (`local-panel` or fresh subagent without prior rationale), then filter every
+   suggested addition against the **Don't Over-Promise** bar in
+   [`threat-modeling.md`](threat-modeling.md) so theoretical attacks do not
+   smuggle in unbuildable machinery.
+5. Keep `certainty` honest: do not mark prose `settled` if the design is still
+   moving, and do not mark anything `implemented` without passing tests.
+6. Run `./scripts/check.sh` and confirm `doclint` passes with zero anti-slop
+   flags.
