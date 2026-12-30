@@ -1,0 +1,9 @@
+[project]
+name = "castle-tooling"
+version = "0.0.0"
+description = "Verification and documentation tooling for Castle"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false

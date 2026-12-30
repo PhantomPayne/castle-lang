@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  collapse_walkthrough: false
+  changed_files_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!site/pnpm-lock.yaml"
+    - "!site/public/*.webp"
+    - "!site/dist/**"
+  path_instructions:
+    - path: "spec/**"
+      instructions: |
+        `spec/` is normative language truth and is compacted in place, never patched.
+        Flag any TBD/TODO/FIXME, amendment phrasing, undocumented contradictions with `spec/00-charter.md` or `spec/THREAT_MODEL.md`, or overpromises about host-enforced business logic.
+    - path: "design/**"
+      instructions: |
+        Verify compiler and systems architecture docs stay strictly at implementation altitude, never contradict `spec/`, and preserve one definition per concept.
+    - path: "handbook/**"
+      instructions: |
+        Check process guides and ADRs against `handbook/writing.md` (clear altitude, Diataxis kind/craft/certainty header, concrete falsifiers).
+    - path: "site/**"
+      instructions: |
+        Check Astro, TypeScript, and CSS for accessibility, contrast, responsive layout, and Node native type-stripping compatibility (`import type` for types, no TS enums or parameter properties).
+    - path: "scripts/**"
+      instructions: |
+        Ensure verification gates fail loudly with zero silent skips and maintain full unittest coverage.
+  tools:
+    actionlint:
+      enabled: true
+    gitleaks:
+      enabled: true
+
+chat:
+  auto_reply: true

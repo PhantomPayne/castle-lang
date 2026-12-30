@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+target/
+evals/results/*.raw.jsonl
+.env
+*.proptest-regressions
+site/node_modules/
+site/dist/
+site/.astro/

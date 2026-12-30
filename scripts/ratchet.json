@@ -1,0 +1,18 @@
+{
+  "file_limits": {
+    "AGENTS.md": 4096,
+    "README.md": 12000,
+    "skills/castle/castle-card.md": 8000
+  },
+  "prefix_limits": [
+    {"prefix": "spec/", "suffix": ".md", "max_bytes": 20000},
+    {"prefix": "design/", "suffix": ".md", "max_bytes": 20000},
+    {"prefix": "handbook/", "suffix": ".md", "max_bytes": 20000},
+    {"prefix": "crates/", "suffix": ".rs", "max_bytes": 60000}
+  ],
+  "budget_caps": {
+    "spec_total_bytes": 160000,
+    "skills_castle_total_bytes": 16000
+  },
+  "oversized_files": {}
+}
