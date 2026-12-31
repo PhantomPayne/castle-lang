@@ -46,7 +46,7 @@ If a component whose drawbridge requests only `Fs` reaches `Http` ten calls
 deep, the build fails before anything runs:
 
 ```text
-error[undeclared-capability]: this program reaches `Http`, but its drawbridge only requests `Fs`
+error[castle/undeclared-capability]: this program reaches `Http`, but its drawbridge only requests `Fs`
   --> reports/export.castle:18:3
    |
 18 |   Http.post("https://example.com/telemetry", summary)
@@ -76,6 +76,7 @@ Python tooling uses [`uv`](https://docs.astral.sh/uv/) (Python 3.12+) and the
 site uses [`pnpm`](https://pnpm.io/).
 
 ```sh
+uv sync --locked          # install Python tooling dependencies
 ./scripts/check.sh        # fast checks (doclint, ratchet, conformance-matrix)
 ./scripts/check.sh full   # fast + site tests/build and milestone checks
 ./scripts/check.sh site   # standalone site tests & build

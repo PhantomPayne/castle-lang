@@ -55,9 +55,13 @@ Apply these rules whenever drafting or revising docs:
 7. **Match detail to altitude — say less to fix over-claims.** Directional docs
    (`spec/00-charter.md`) state *what* and *why* in plain English (goals, bets,
    non-goals, and tiebreakers — never mechanisms); contracts belong in `spec/`;
-   mechanisms belong in `design/` (and every `design/` doc must link to the
-   live `spec/` doc it implements, with an optional link to `spec/adrs/` for
-   rationale); evaluation gates belong in `handbook/`. Keep `spec/` vendor- and
+   mechanisms belong in `design/` (compacted in place like `spec/` — no
+   amendment files or `TBD`s). Traceability runs one way: every non-ADR,
+   non-README `design/` doc links to the live `spec/` doc(s) it implements
+   (with an optional link to `spec/adrs/` for rationale), every
+   `accepted-compacted` `design/adrs/` doc links to the live `design/` doc it
+   covers, and `spec/` (outside `spec/adrs/`) never links to `design/` (use
+   inline backticks instead). Evaluation gates belong in `handbook/`. Keep `spec/` vendor- and
    runtime-neutral: specific host runtimes and deployment platforms (such as
    Wasmtime, Spin, wasmCloud, Rivet, or Cloudflare) belong strictly in
    `design/hosts/` and illustrative docs, never in normative `spec/` prose

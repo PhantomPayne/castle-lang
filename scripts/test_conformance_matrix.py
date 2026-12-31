@@ -9,7 +9,7 @@ from pathlib import Path
 from scripts import conformance_matrix
 
 
-def _seed_spec(root: Path) -> None:
+def _seed_spec(root: Path, with_diagnostics: bool = True) -> None:
     (root / "spec").mkdir()
     (root / "conformance").mkdir()
     (root / "spec" / "a.md").write_text(
@@ -18,17 +18,18 @@ def _seed_spec(root: Path) -> None:
         "- **[core.one.3]** third.\n",
         encoding="utf-8",
     )
-    (root / "spec" / "diagnostics.md").write_text(
-        "## Error Registry\n"
-        "| Code | Layer | Summary | Spec Rule |\n"
-        "|---|---|---|---|\n"
-        "| `E0402` | errors | swallows closed row | [core.one.2] |\n",
-        encoding="utf-8",
-    )
+    if with_diagnostics:
+        (root / "spec" / "diagnostics.md").write_text(
+            "## Diagnostic Registry\n"
+            "| ID | Layer | Summary | Spec Rule |\n"
+            "|---|---|---|---|\n"
+            "| `castle/swallowed-error` | errors | swallows closed row | [core.one.2] |\n",
+            encoding="utf-8",
+        )
 
 
 class ConformanceMatrixTests(unittest.TestCase):
-    def test_valid_bdd_scenarios_and_multi_module_companion(self) -> None:
+    def test_valid_bdd_scenarios_stay_spec_only_until_executed(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _seed_spec(root)
@@ -43,8 +44,9 @@ class ConformanceMatrixTests(unittest.TestCase):
             )
             multi = root / "conformance" / "multi"
             (multi / "orders").mkdir(parents=True)
-            # Companion module file has no @scenario/@rule and must be ignored.
+            # Companion module file has no @-headers and must be ignored.
             (multi / "orders" / "mod.castle").write_text(
+                "// Normal helper comment\n"
                 "export record Order { id: Int }\n",
                 encoding="utf-8",
             )
@@ -53,7 +55,7 @@ class ConformanceMatrixTests(unittest.TestCase):
                 "// @rule [core.one.1]\n"
                 "// @rule [core.one.2]\n"
                 "// @stage run\n"
-                "// @expect fail:E0402\n"
+                "// @expect fail:castle/swallowed-error\n"
                 "// @hint raise e\n"
                 "// @why Swallowing hides newly added cases.\n\n"
                 "drawbridge impl castle:test {}\n",
@@ -63,27 +65,108 @@ class ConformanceMatrixTests(unittest.TestCase):
             self.assertEqual(issues, [])
             self.assertIn("| Total rules | 3 |", rendered)
             self.assertIn("| BDD scenarios | 2 |", rendered)
-            self.assertIn("| `core.one.1` | `spec/a.md` | `executed` |", rendered)
-            self.assertIn("| `core.one.2` | `spec/a.md` | `executed` |", rendered)
-            self.assertIn("| `core.one.3` | `spec/a.md` | `spec-only` |", rendered)
+            self.assertIn("| `executed` | 0 |", rendered)
+            self.assertIn("| `spec-only` | 3 |", rendered)
+            self.assertIn(
+                "| `core.one.1` | `spec/a.md` | `spec-only` | `conformance/multi/main.castle`, `conformance/t1.castle` |",
+                rendered,
+            )
+            self.assertIn(
+                "| `core.one.2` | `spec/a.md` | `spec-only` | `conformance/multi/main.castle` |",
+                rendered,
+            )
+            self.assertIn("| `core.one.3` | `spec/a.md` | `spec-only` | — |", rendered)
 
-    def test_strict_bdd_header_validation(self) -> None:
+    def test_strict_bdd_header_validation_and_malformed_headers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _seed_spec(root)
             (root / "conformance" / "bad.castle").write_text(
                 "// @rule [core.missing.9]\n"
+                "// @rule [core.missing.9]\n"
                 "// @stage check\n"
-                "// @expect fail:E0999\n\n"
+                "// @expect fail:castle/unknown\n\n"
+                "drawbridge impl castle:test {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "legacy.castle").write_text(
+                "// @scenario Rejects legacy diagnostic code\n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect fail:E0402\n"
+                "// @hint use slug\n"
+                "// @why Legacy numeric codes are banned.\n\n"
+                "drawbridge impl castle:test {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "typo.castle").write_text(
+                "// @Scenario Wrong case header\n"
+                "// @rule core.one.1\n"
+                "// @stage check\n"
+                "// @expect pass\n"
+                "// @why Malformed headers must fail loudly.\n\n"
+                "drawbridge impl castle:test {}\n",
+                encoding="utf-8",
+            )
+            rendered, issues = conformance_matrix.build_matrix(root)
+            self.assertTrue(any("missing @scenario" in i for i in issues))
+            self.assertTrue(any("duplicate @rule '[core.missing.9]'" in i for i in issues))
+            self.assertTrue(any("core.missing.9" in i for i in issues))
+            self.assertTrue(any("castle/unknown" in i for i in issues))
+            self.assertTrue(any("requires @hint" in i for i in issues))
+            self.assertTrue(any("missing @why" in i for i in issues))
+            self.assertTrue(any("E0402" in i for i in issues))
+            self.assertTrue(any("@Scenario Wrong case header" in i for i in issues))
+            self.assertTrue(any("@rule core.one.1" in i for i in issues))
+            # Duplicate rule did not list the file twice.
+            self.assertEqual(rendered.count("conformance/bad.castle"), 0)
+
+    def test_duplicate_rule_does_not_duplicate_matrix_entry(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _seed_spec(root)
+            (root / "conformance" / "dup.castle").write_text(
+                "// @scenario Duplicate rule header\n"
+                "// @rule [core.one.1]\n"
+                "// @rule [core.one.1]\n"
+                "// @stage parse\n"
+                "// @expect pass\n"
+                "// @why Verify dedup.\n\n"
+                "drawbridge impl castle:test {}\n",
+                encoding="utf-8",
+            )
+            rendered, issues = conformance_matrix.build_matrix(root)
+            self.assertTrue(any("duplicate @rule '[core.one.1]'" in i for i in issues))
+            self.assertEqual(rendered.count("conformance/dup.castle"), 1)
+
+    def test_missing_registry_fails_loudly_and_custom_namespace_allowed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _seed_spec(root, with_diagnostics=False)
+            (root / "conformance" / "builtin.castle").write_text(
+                "// @scenario Requires spec/diagnostics.md for castle/*\n"
+                "// @rule [core.one.2]\n"
+                "// @stage check\n"
+                "// @expect fail:castle/swallowed-error\n"
+                "// @hint raise e\n"
+                "// @why Built-in diagnostics must be registered.\n\n"
+                "drawbridge impl castle:test {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "custom.castle").write_text(
+                "// @scenario Allows custom namespace lint rule\n"
+                "// @rule [core.one.3]\n"
+                "// @stage check\n"
+                "// @expect fail:acme/no-pii-in-logs\n"
+                "// @hint redact email\n"
+                "// @why Teams define custom rules in their own namespace.\n\n"
                 "drawbridge impl castle:test {}\n",
                 encoding="utf-8",
             )
             _, issues = conformance_matrix.build_matrix(root)
-            self.assertTrue(any("missing @scenario" in i for i in issues))
-            self.assertTrue(any("core.missing.9" in i for i in issues))
-            self.assertTrue(any("E0999" in i for i in issues))
-            self.assertTrue(any("requires @hint" in i for i in issues))
-            self.assertTrue(any("missing @why" in i for i in issues))
+            self.assertEqual(len(issues), 1, issues)
+            self.assertIn("missing diagnostic registry", issues[0])
+            self.assertIn("builtin.castle", issues[0])
 
     def test_fenced_rule_ids_ignored(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -92,8 +175,11 @@ class ConformanceMatrixTests(unittest.TestCase):
             (root / "spec" / "a.md").write_text(
                 "- **[real.rule.1]** real.\n"
                 "```markdown\n"
-                "- **[fake.rule.1]** fake.\n"
-                "```\n",
+                "- **[fake.bt.1]** fake.\n"
+                "```\n"
+                "~~~markdown\n"
+                "- **[fake.tilde.1]** fake.\n"
+                "~~~\n",
                 encoding="utf-8",
             )
             (root / "spec" / "adrs").mkdir()

@@ -30,6 +30,9 @@ jobs:
           prune-cache: true
           ignore-nothing-to-cache: true
 
+      - name: Install Python tooling dependencies
+        run: uv sync --locked
+
       - name: Set up pnpm and Node.js
         if: hashFiles('site/package.json') != ''
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0

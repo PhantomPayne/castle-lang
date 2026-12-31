@@ -22,7 +22,8 @@ reviews:
         Flag any TBD/TODO/FIXME, amendment phrasing, undocumented contradictions with `spec/00-charter.md` or `spec/THREAT_MODEL.md`, or overpromises about host-enforced business logic.
     - path: "design/**"
       instructions: |
-        Verify compiler and systems architecture docs stay strictly at implementation altitude, never contradict `spec/`, and preserve one definition per concept.
+        `design/` is compacted in place, never patched — flag amendment files or TBD/TODO/FIXME markers.
+        Verify compiler and systems architecture docs stay strictly at implementation altitude, link to the live `spec/` docs they implement, never contradict `spec/`, and preserve one definition per concept.
     - path: "handbook/**"
       instructions: |
         Check process guides and ADRs against `handbook/writing.md` (clear altitude, Diataxis kind/craft/certainty header, concrete falsifiers).

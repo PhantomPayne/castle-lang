@@ -2,8 +2,8 @@
 """Generate and verify conformance/CONFORMANCE.md from spec/ and conformance/.
 
 Usage:
-    python3 scripts/conformance_matrix.py write    regenerate conformance/CONFORMANCE.md
-    python3 scripts/conformance_matrix.py check    validate scenarios, citations, and freshness
+    uv run python scripts/conformance_matrix.py write    regenerate conformance/CONFORMANCE.md
+    uv run python scripts/conformance_matrix.py check    validate scenarios, citations, and freshness
 """
 
 from __future__ import annotations
@@ -23,31 +23,18 @@ import doclint  # noqa: E402
 ROOT = SCRIPT_DIR.parent
 MATRIX_PATH = ROOT / "conformance" / "CONFORMANCE.md"
 
-RULE_DEF_RE = re.compile(r"\*\*\[([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[0-9]+)\]\*\*")
-FENCE_RE = re.compile(r"^(`{3,})(.*)$")
-
+AT_HEADER_RE = re.compile(r"^//\s*@")
 HEADER_SCENARIO_RE = re.compile(r"^//\s*@scenario\s+(.+?)\s*$")
 HEADER_RULE_RE = re.compile(
-    r"^//\s*@rule\s+\[([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[0-9]+)\]\s*$"
+    rf"^//\s*@rule\s+\[({doclint.RULE_ID_INNER})\]\s*$"
 )
 HEADER_STAGE_RE = re.compile(r"^//\s*@stage\s+(\S+)\s*$")
 HEADER_EXPECT_RE = re.compile(r"^//\s*@expect\s+(\S+)\s*$")
 HEADER_HINT_RE = re.compile(r"^//\s*@hint\s+(.+?)\s*$")
 HEADER_WHY_RE = re.compile(r"^//\s*@why\s+(.+?)\s*$")
-EXPECT_FAIL_RE = re.compile(r"^fail:(E0\d{3})$")
+EXPECT_FAIL_RE = re.compile(rf"^fail:({doclint.DIAG_ID_INNER})$")
 
 VALID_STAGES = {"parse", "check", "run"}
-STAGE_RANK = {
-    "spec-only": 0,
-    "parsed": 1,
-    "checked": 2,
-    "executed": 3,
-}
-STAGE_TO_STATUS = {
-    "parse": "parsed",
-    "check": "checked",
-    "run": "executed",
-}
 
 
 @dataclass(frozen=True)
@@ -65,6 +52,8 @@ class ConformanceCase:
     expect: str
     hint: str
     why: str
+    unknown_headers: Tuple[str, ...] = ()
+    duplicate_rules: Tuple[str, ...] = ()
 
 
 def discover_rules(root: Path) -> List[RuleDef]:
@@ -78,21 +67,9 @@ def discover_rules(root: Path) -> List[RuleDef]:
         rel = path.relative_to(root).as_posix()
         if rel.startswith("spec/adrs/"):
             continue
-        fence_ticks = 0
-        for line in path.read_text(encoding="utf-8").splitlines():
-            m_fence = FENCE_RE.match(line.lstrip())
-            if m_fence:
-                ticks, info = m_fence.group(1), m_fence.group(2).strip()
-                if fence_ticks == 0:
-                    fence_ticks = len(ticks)
-                    continue
-                if len(ticks) >= fence_ticks and info == "":
-                    fence_ticks = 0
-                    continue
-            if fence_ticks > 0:
-                continue
-            for match in RULE_DEF_RE.finditer(line):
-                rules.append(RuleDef(rule_id=match.group(1), spec_file=rel))
+        text = path.read_text(encoding="utf-8")
+        for rule_id, _ in doclint.discover_rule_defs(text):
+            rules.append(RuleDef(rule_id=rule_id, spec_file=rel))
     return sorted(rules, key=lambda r: (r.spec_file, r.rule_id))
 
 
@@ -105,10 +82,12 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
         if path.is_symlink():
             continue
         rel = path.relative_to(root).as_posix()
-        if rel.startswith("spec/adrs/"):
-            continue
         scenario = ""
         rule_ids: List[str] = []
+        seen_rules: Set[str] = set()
+        duplicate_rules: List[str] = []
+        unknown_headers: List[str] = []
+        saw_at_header = False
         stage = ""
         expect = ""
         hint = ""
@@ -118,13 +97,21 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                 if line.strip():
                     break
                 continue
+            if not AT_HEADER_RE.match(line):
+                continue
+            saw_at_header = True
             m = HEADER_SCENARIO_RE.match(line)
             if m:
                 scenario = m.group(1)
                 continue
             m = HEADER_RULE_RE.match(line)
             if m:
-                rule_ids.append(m.group(1))
+                rid = m.group(1)
+                if rid in seen_rules:
+                    duplicate_rules.append(rid)
+                else:
+                    seen_rules.add(rid)
+                    rule_ids.append(rid)
                 continue
             m = HEADER_STAGE_RE.match(line)
             if m:
@@ -142,9 +129,10 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
             if m:
                 why = m.group(1)
                 continue
+            unknown_headers.append(line.strip())
         # Companion helper modules inside multi-file scenario folders carry no
-        # @scenario/@rule headers and are skipped cleanly.
-        if not scenario and not rule_ids:
+        # @-headers and are skipped cleanly.
+        if not saw_at_header:
             continue
         cases.append(
             ConformanceCase(
@@ -155,24 +143,33 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                 expect=expect,
                 hint=hint,
                 why=why,
+                unknown_headers=tuple(unknown_headers),
+                duplicate_rules=tuple(duplicate_rules),
             )
         )
     return cases
 
 
-def _registered_error_codes(root: Path) -> Set[str]:
+def _registered_diagnostics(root: Path) -> Tuple[bool, Set[str]]:
     diag_path = root / "spec" / "diagnostics.md"
     if not diag_path.is_file():
-        return set()
-    return doclint.parse_registered_error_codes(diag_path.read_text(encoding="utf-8"))
+        return False, set()
+    return True, doclint.parse_registered_diagnostics(
+        diag_path.read_text(encoding="utf-8")
+    )
 
 
 def validate_case(
     case: ConformanceCase,
     rule_ids: Set[str],
-    registered_codes: Set[str],
+    has_diagnostics_file: bool,
+    registered_diags: Set[str],
 ) -> List[str]:
     issues: List[str] = []
+    for bad in case.unknown_headers:
+        issues.append(f"{case.rel_path}: unrecognized or malformed header '{bad}'")
+    for dup in case.duplicate_rules:
+        issues.append(f"{case.rel_path}: duplicate @rule '[{dup}]'")
     if not case.scenario:
         issues.append(f"{case.rel_path}: missing @scenario header")
     if not case.rules:
@@ -192,14 +189,22 @@ def validate_case(
         m_fail = EXPECT_FAIL_RE.match(case.expect)
         if not m_fail:
             issues.append(
-                f"{case.rel_path}: invalid or missing @expect '{case.expect}' (expected pass or fail:E0xxx)"
+                f"{case.rel_path}: invalid or missing @expect '{case.expect}' "
+                "(expected pass or fail:<namespace>/<slug>)"
             )
         else:
-            code = m_fail.group(1)
-            if registered_codes and code not in registered_codes:
-                issues.append(
-                    f"{case.rel_path}: unregistered @expect error code '{code}' (add to spec/diagnostics.md)"
-                )
+            diag = m_fail.group(1)
+            if diag.startswith("castle/"):
+                if not has_diagnostics_file:
+                    issues.append(
+                        f"{case.rel_path}: @expect '{case.expect}' requires "
+                        "spec/diagnostics.md (missing diagnostic registry)"
+                    )
+                elif diag not in registered_diags:
+                    issues.append(
+                        f"{case.rel_path}: unregistered @expect diagnostic '{diag}' "
+                        "(add to spec/diagnostics.md)"
+                    )
             if not case.hint:
                 issues.append(
                     f"{case.rel_path}: negative scenario ({case.expect}) requires @hint"
@@ -213,36 +218,32 @@ def build_matrix(root: Path) -> Tuple[str, List[str]]:
     rules = discover_rules(root)
     cases = discover_cases(root)
     rule_ids = {r.rule_id for r in rules}
-    registered_codes = _registered_error_codes(root)
+    has_diag_file, registered_diags = _registered_diagnostics(root)
     issues: List[str] = []
 
     by_rule: Dict[str, List[ConformanceCase]] = {r.rule_id: [] for r in rules}
     for case in cases:
-        issues.extend(validate_case(case, rule_ids, registered_codes))
+        issues.extend(
+            validate_case(case, rule_ids, has_diag_file, registered_diags)
+        )
         for rid in case.rules:
             if rid in by_rule:
                 by_rule[rid].append(case)
 
-    counts = {"executed": 0, "checked": 0, "parsed": 0, "spec-only": 0}
+    # Rules remain spec-only until CI executes scenarios against real runners.
+    counts = {"executed": 0, "checked": 0, "parsed": 0, "spec-only": len(rules)}
     rows: List[str] = []
     for rule in rules:
         linked = by_rule[rule.rule_id]
-        status = "spec-only"
-        for case in linked:
-            if case.stage in STAGE_TO_STATUS:
-                candidate = STAGE_TO_STATUS[case.stage]
-                if STAGE_RANK[candidate] > STAGE_RANK[status]:
-                    status = candidate
-        counts[status] += 1
         tests_str = ", ".join(f"`{c.rel_path}`" for c in linked) if linked else "—"
         rows.append(
-            f"| `{rule.rule_id}` | `{rule.spec_file}` | `{status}` | {tests_str} |"
+            f"| `{rule.rule_id}` | `{rule.spec_file}` | `spec-only` | {tests_str} |"
         )
 
     lines = [
         "# Conformance Matrix",
         "",
-        "<!-- Generated by `python3 scripts/conformance_matrix.py write`. Do not edit by hand. -->",
+        "<!-- Generated by `uv run python scripts/conformance_matrix.py write`. Do not edit by hand. -->",
         "",
         "## Summary",
         "",
@@ -281,14 +282,14 @@ def main(argv: List[str]) -> int:
 
     if not MATRIX_PATH.is_file():
         print(
-            "conformance/CONFORMANCE.md is missing; run: python3 scripts/conformance_matrix.py write",
+            "conformance/CONFORMANCE.md is missing; run: uv run python scripts/conformance_matrix.py write",
             file=sys.stderr,
         )
         return 1
     existing = MATRIX_PATH.read_text(encoding="utf-8")
     if existing != rendered:
         print(
-            "conformance/CONFORMANCE.md is stale; run: python3 scripts/conformance_matrix.py write",
+            "conformance/CONFORMANCE.md is stale; run: uv run python scripts/conformance_matrix.py write",
             file=sys.stderr,
         )
         return 1
