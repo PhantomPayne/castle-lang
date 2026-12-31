@@ -53,11 +53,17 @@ Apply these rules whenever drafting or revising docs:
    force with half the friction. Cut abstract filler nouns (*"trust
    projections"*, *"concrete instruments"*) even in `spec/`.
 7. **Match detail to altitude — say less to fix over-claims.** Directional docs
-   (`spec/00-charter.md`) state *what* and *why* in plain English; mechanisms
-   belong in `spec/core/` and `design/`; evaluation gates belong in
-   `handbook/`. Lead headings with plain English (`What → Why → How`) before
-   Castle-specific terms, and remove misplaced mechanisms instead of bolting on
-   defensive footnotes.
+   (`spec/00-charter.md`) state *what* and *why* in plain English (goals, bets,
+   non-goals, and tiebreakers — never mechanisms); contracts belong in `spec/`;
+   mechanisms belong in `design/` (and every `design/` doc must link to the
+   live `spec/` doc it implements, with an optional link to `spec/adrs/` for
+   rationale); evaluation gates belong in `handbook/`. Keep `spec/` vendor- and
+   runtime-neutral: specific host runtimes and deployment platforms (such as
+   Wasmtime, Spin, wasmCloud, Rivet, or Cloudflare) belong strictly in
+   `design/hosts/` and illustrative docs, never in normative `spec/` prose
+   (checked via a maintained denylist in `scripts/doclint.py`). Lead headings
+   with plain English (`What → Why → How`) before Castle-specific terms, and
+   remove misplaced mechanisms instead of bolting on defensive footnotes.
 8. **Make structure scannable, and split before hitting the 20 KB cap.**
    Promote dense multi-idea paragraphs into `###` subsections so the Table of
    Contents tells the story. Around 15–16 KB, split a growing doc into a
@@ -70,8 +76,9 @@ Apply these rules whenever drafting or revising docs:
 ## 3. Two-Axis Doc Tracking (`kind`, `craft`, `certainty`)
 
 Every authored Markdown file under `spec/`, `design/`, `guide/`, `handbook/`,
-and `skills/` begins with one HTML comment (placed directly after closing `---`
-YAML frontmatter when a file has frontmatter, such as `skills/castle/SKILL.md`):
+and `skills/` (excluding `*/adrs/` files) begins with one HTML comment (placed
+directly after closing `---` YAML frontmatter when a file has frontmatter, such
+as `skills/castle/SKILL.md`):
 
 ```markdown
 <!-- doc: kind=<kind> craft=<craft> certainty=<certainty> -->
@@ -117,13 +124,66 @@ in `conformance/` as runnable `.castle` scenarios with `@scenario`, `@rule`,
 `@stage`, `@expect`, `@hint`, and `@why`, then surface them on the docs site
 with `<Scenarios rule="section.topic.*" />`.
 
-## 5. Promotion Checklist (`ai-draft` → `co-focused` / `hand-written`)
+## 5. Spec Altitude & Promotion Checklist
 
-Before bumping a doc's `craft` tag to `co-focused` or `hand-written`:
+### What Is a Spec (and What Isn't)
+
+- **A spec IS:** observable external behavior, syntax/semantics, trust
+  boundaries, and black-box tests that any conforming implementation must pass
+  regardless of host language, runtime, or OS.
+- **A spec IS NOT:** an implementation mechanism, runtime flag (GC, threads,
+  Spectre), store or pooling strategy, file-loading tactic, cache/approval-store
+  layout, or vendor choice. Those belong in `design/` and `design/hosts/`.
+- **The two-host test:** if a rule breaks a valid JavaScript host or forces a
+  Rust host into one specific store, pool, or artifact-loading mechanism, cut
+  it from `spec/` and move it to `design/hosts/`.
+
+### Spec Review Checklist
+
+1. **Cut mechanisms, don't defend them.** Delete stores, pools, caches, runtime
+   flags, and file-loading tactics from `spec/`; state only the observable
+   property.
+2. **Pass the two-host test.** Verify the contract holds across both Rust and
+   JS/edge hosts without prescribing internals.
+3. **No un-specced claims.** Cover only settled contracts; never invent
+   adapters, formats, or verification kits to make a claim look concrete.
+4. **No vacuous tests.** Assert the specific denial or outcome and pair with a
+   positive control showing valid work succeeds.
+5. **Say less to fix over-claims.** Narrow to the actual goal or cut the
+   misplaced detail instead of bolting on disclaimers.
+
+### Promotion: `ai-draft` → `co-rough`
+
+A doc may move from `ai-draft` to `co-rough` after an interactive pass
+together without extra ceremony once:
+
+1. Direction, structure, and scope have been checked with the owner (not an
+   untouched AI scaffold).
+2. The page serves one Diátaxis `kind` and has no leftover placeholder stubs or
+   un-specced mechanisms.
+3. `certainty` stays honest (typically `exploring` or `likely` until closely
+   reviewed).
+4. `./scripts/check.sh` passes.
+
+### Promotion: `co-rough` → `co-focused` / `hand-written`
+
+Moving to `co-focused` or `hand-written` **requires explicit owner sign-off**
+(agents never auto-promote a doc to either level). Prompt the owner to check
+whether a doc is ready for `co-focused` when:
+
+- You just completed a close pass together covering structure, tradeoffs, and
+  wording.
+- An unanchored fresh-context critique (`local-panel` or fresh subagent) ran
+  and its findings were resolved with the owner.
+- A doc is moving to `certainty=settled` as long-lived normative or process
+  prose and already reads cleanly without anti-slop flags.
+
+Before bumping:
 
 1. Confirm the page serves exactly one Diátaxis `kind`.
 2. Delete every throat-clearing or meta-prose opener.
-3. Put real code, compiler output, or a concrete diff near the top.
+3. Put real code, compiler output, or a concrete diff near the top (or link
+   directly to it from directional docs).
 4. For high-stakes docs, run an unanchored fresh-context critique
    (`local-panel` or fresh subagent without prior rationale), then filter every
    suggested addition against the **Don't Over-Promise** bar in

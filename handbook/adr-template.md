@@ -43,7 +43,7 @@ tradeoffs of the chosen option).
 
 ## Threat Check
 
-See [`threat-modeling.md`](threat-modeling.md) (including the 5-question
+See `handbook/threat-modeling.md` (including the 5-question
 **Don't Over-Promise** check). If this ADR does not touch a trust boundary,
 replace the block below with `No boundary impact, because <reason>.`
 
@@ -65,8 +65,12 @@ Falsifier (Specified | Executable | Verified):
 
 Before setting status to `accepted-compacted`:
 
-- [ ] `spec/` (or `design/`) rewritten cleanly in place (no amendment note, no leftover old text)
-- [ ] `spec/glossary.md` and `spec/diagnostics.md` updated if terms or codes changed
-- [ ] `spec/grammar/` updated if syntax changed
-- [ ] Positive & negative BDD scenarios added to `conformance/` and stories to `stories/`
+- [ ] Normative target docs (`spec/`, `design/`, or `handbook/`) rewritten cleanly in place (no amendment note, no leftover old text)
+- [ ] Applicable existing companion surfaces updated (`spec/glossary.md`, `spec/diagnostics.md`, `spec/grammar/` — mark N/A if unaffected or not yet created)
 - [ ] `uv run --no-sync python scripts/conformance_matrix.py write && ./scripts/check.sh` passed
+
+## Implementation Follow-Ups
+
+Informational — does not block `accepted-compacted`; tracked live in `conformance/CONFORMANCE.md`, `docstatus.py`, and threat-model falsifier evidence states:
+
+- [ ] Executable BDD scenarios (`conformance/`), adversarial probes (`stories/`), `design/` docs, and compiler/host implementation as milestones land

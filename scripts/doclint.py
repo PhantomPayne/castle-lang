@@ -2,13 +2,16 @@
 """Documentation linter for Castle.
 
 Checks:
-  1. No amendment/patch/draft/wip filenames under spec/
-  2. Normative hygiene in spec/ prose (no TBD/TODO/FIXME/open question/amended by/superseded by)
+  1. No amendment/patch/draft/wip path segments under spec/ (outside spec/adrs/)
+  2. Normative hygiene in spec/ prose (no TBDs/TODOs/FIXMEs/open questions/amended by/superseded by)
   3. Canonical glossary enforcement (bans synonyms from spec/glossary.md in spec/ prose)
   4. Unique normative rule IDs **[section.topic.N]** and valid references across docs
   5. Concrete E0xxx error codes registered in spec/diagnostics.md
   6. Explicit castle:* tags on Castle code fences in spec/, guide/, skills/
-  7. Relative markdown links resolve to existing files
+  7. Unclosed markdown fenced blocks reported loudly across all .md files
+  8. Relative markdown links resolve, and handbook/ links stay inside handbook/
+  9. Two-axis doc-meta headers (including README.md) and anti-slop checks on co-focused/hand-written docs
+ 10. Vendor- and runtime-neutrality in normative spec/ prose (outside spec/adrs/)
 
 Usage:
     python3 scripts/doclint.py check
@@ -24,9 +27,12 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 
-AMENDMENT_NAME_RE = re.compile(r"(amendment|patch|draft|wip)", re.IGNORECASE)
+AMENDMENT_TOKEN_RE = re.compile(
+    r"(?:^|[-_.])(amendments?|patch(?:es)?|drafts?|wips?)(?:$|[-_.])",
+    re.IGNORECASE,
+)
 HYGIENE_RE = re.compile(
-    r"\b(TBD|TODO|FIXME|open question|amended by|superseded by)\b",
+    r"\b(TBDs?|TODOs?|FIXMEs?|open questions?|amended by|superseded by)\b",
     re.IGNORECASE,
 )
 RULE_ID_INNER = r"[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[0-9]+"
@@ -35,12 +41,13 @@ RULE_REF_RE = re.compile(rf"\[({RULE_ID_INNER})\]")
 ERROR_RANGE_RE = re.compile(r"`?E0\d{3}`?\s*[–-]\s*`?E0\d{3}`?")
 ERROR_CODE_RE = re.compile(r"\b(E0\d{3})\b")
 REGISTRY_CODE_RE = re.compile(r"^\|\s*`(E0\d{3})`\s*\|")
-FENCE_OPEN_RE = re.compile(r"^(`{3,})(.*)$")
+FENCE_OPEN_RE = re.compile(r"^(`{3,}|~{3,})(.*)$")
 CASTLE_INFO_RE = re.compile(
     r"^castle:(?:valid|parse-only|grammar|pseudo|error(?:\((E0\d{3})\))?)$"
 )
-INLINE_CODE_RE = re.compile(r"`[^`]*`")
+INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+MD_LINK_TARGET_RE = re.compile(r"\]\([^)]*\)")
 
 SCOPED_USER_PREFIXES = ("spec/", "guide/", "skills/")
 DOC_META_PREFIXES = ("spec/", "design/", "guide/", "handbook/", "skills/")
@@ -59,13 +66,21 @@ META_OPENER_RE = re.compile(
     re.IGNORECASE,
 )
 FILLER_WORDS_RE = re.compile(
-    r"\b(leverage|leverages|leveraging|utilize|utilizes|utilizing|"
-    r"delve|delves|delving|seamless|seamlessly|comprehensive|fundamentally)\b",
+    r"\b(leverage|leverages|leveraged|leveraging|utilize|utilizes|utilized|utilizing|"
+    r"delve|delves|delved|delving|seamless|seamlessly|robust|crucial|comprehensive|"
+    r"fundamentally)\b",
     re.IGNORECASE,
 )
 BINARY_REFRAME_RE = re.compile(
     r"\b(?:it is|it's|this is) not just\b",
     re.IGNORECASE,
+)
+VENDOR_RUNTIMES_ICASE_RE = re.compile(
+    r"(?<![A-Za-z])(wasmtime|wasmer|wasmedge|fermyon|wasmcloud|rivet|cloudflare|wrangler|fastly)(?![A-Za-z])",
+    re.IGNORECASE,
+)
+VENDOR_SPIN_RE = re.compile(
+    r"(?<![A-Za-z])(Spin)(?![A-Za-z])(?!\s+(?:up|down|out|off|lock|locks|loop|loops|until|wait|waiting)\b)"
 )
 
 
@@ -78,22 +93,30 @@ def _iter_lines_with_fence_state(
 ) -> Iterable[Tuple[int, str, bool, Optional[Tuple[str, str]]]]:
     """Yield (lineno, line, in_fence, fence_open_info) for each line.
 
-    fence_open_info is (backticks, stripped_info) on an opening fence line, else None.
+    fence_open_info is (marker, stripped_info) on an opening fence line, else None.
     """
-    fence_ticks = 0
+    fence_char = ""
+    fence_len = 0
     for idx, line in enumerate(text.splitlines(), start=1):
         match = FENCE_OPEN_RE.match(line.lstrip())
         if match:
-            ticks, info = match.group(1), match.group(2).strip()
-            if fence_ticks == 0:
-                fence_ticks = len(ticks)
-                yield idx, line, True, (ticks, info)
+            marker, info = match.group(1), match.group(2).strip()
+            char = marker[0]
+            if fence_len == 0:
+                # Ignore inline backtick runs (e.g. ```code```) that start a line.
+                if char == "`" and "`" in info:
+                    yield idx, line, False, None
+                    continue
+                fence_char = char
+                fence_len = len(marker)
+                yield idx, line, True, (marker, info)
                 continue
-            if len(ticks) >= fence_ticks and info == "":
-                fence_ticks = 0
+            if char == fence_char and len(marker) >= fence_len and info == "":
+                fence_char = ""
+                fence_len = 0
                 yield idx, line, True, None
                 continue
-        yield idx, line, fence_ticks > 0, None
+        yield idx, line, fence_len > 0, None
 
 
 def _is_adr_md(rel: str) -> bool:
@@ -119,6 +142,8 @@ def _is_scoped_md(rel: str) -> bool:
 
 
 def _is_doc_meta_required(rel: str) -> bool:
+    if rel == "README.md":
+        return True
     return (
         rel.endswith(".md")
         and rel.startswith(DOC_META_PREFIXES)
@@ -241,16 +266,18 @@ def parse_registered_error_codes(diagnostics_text: str) -> Set[str]:
 
 
 def check_no_amendment_filenames(paths: Iterable[str]) -> List[str]:
-    """Fail if any filename under spec/ looks like an amendment/patch/draft/wip."""
+    """Fail if any directory or file segment under spec/ looks like an amendment/draft/wip."""
     issues: List[str] = []
     for rel in sorted(paths):
         if not rel.startswith("spec/") or rel.startswith("spec/adrs/"):
             continue
-        name = Path(rel).name
-        if AMENDMENT_NAME_RE.search(name):
-            issues.append(
-                f"{rel}:1: [filename] disallowed amendment/draft filename under spec/"
-            )
+        sub_parts = Path(rel).parts[1:]
+        for part in sub_parts:
+            if AMENDMENT_TOKEN_RE.search(part):
+                issues.append(
+                    f"{rel}:1: [filename] disallowed amendment/draft path segment '{part}' under spec/"
+                )
+                break
     return issues
 
 
@@ -267,6 +294,34 @@ def check_spec_hygiene(rel: str, text: str) -> List[str]:
             issues.append(
                 f"{rel}:{lineno}: [hygiene] disallowed marker '{match.group(1)}' in spec/"
             )
+    return issues
+
+
+def check_spec_vendor_neutrality(rel: str, text: str) -> List[str]:
+    """Reject host/runtime vendor names in normative spec/ prose and text diagrams."""
+    if not _is_spec_md(rel):
+        return []
+    issues: List[str] = []
+    fence_info = ""
+    for lineno, line, in_fence, open_info in _iter_lines_with_fence_state(text):
+        if open_info is not None:
+            _, fence_info = open_info
+            continue
+        if in_fence:
+            head = fence_info.split()[0] if fence_info else ""
+            is_non_code = head == "" or head in {"text", "mermaid", "plaintext", "ascii", "console"}
+            if not is_non_code:
+                continue
+            scan_line = line
+        else:
+            fence_info = ""
+            scan_line = MD_LINK_TARGET_RE.sub("]()", line)
+        for regex in (VENDOR_RUNTIMES_ICASE_RE, VENDOR_SPIN_RE):
+            for match in regex.finditer(scan_line):
+                issues.append(
+                    f"{rel}:{lineno}: [vendor-neutral] host/runtime vendor name "
+                    f"'{match.group(1)}' in spec/; keep vendor details in design/hosts/"
+                )
     return issues
 
 
@@ -357,6 +412,29 @@ def check_error_codes(files_by_rel: Dict[str, str]) -> List[str]:
     return issues
 
 
+def check_unclosed_fences(rel: str, text: str) -> List[str]:
+    """Fail when a fenced code block is left open at EOF."""
+    open_line: Optional[int] = None
+    open_char = ""
+    open_len = 0
+    lines = text.splitlines()
+    for lineno, _, in_fence, open_info in _iter_lines_with_fence_state(text):
+        if open_info is not None:
+            marker, _ = open_info
+            open_line = lineno
+            open_char = marker[0]
+            open_len = len(marker)
+        elif in_fence and open_line is not None:
+            match = FENCE_OPEN_RE.match(lines[lineno - 1].lstrip())
+            if match:
+                marker, info = match.group(1), match.group(2).strip()
+                if marker[0] == open_char and len(marker) >= open_len and info == "":
+                    open_line = None
+    if open_line is not None:
+        return [f"{rel}:{open_line}: [fence] unclosed fenced block"]
+    return []
+
+
 def check_castle_fences(
     rel: str, text: str, registered_codes: Set[str]
 ) -> List[str]:
@@ -387,15 +465,22 @@ def check_castle_fences(
 
 
 def check_markdown_links(rel: str, text: str, root: Path) -> List[str]:
-    """Ensure relative markdown links resolve to existing files or directories."""
+    """Ensure relative markdown links resolve to existing files or directories.
+
+    Links inside handbook/ must also stay strictly inside handbook/.
+    """
     issues: List[str] = []
     base_dir = (root / rel).parent
+    handbook_dir = (root / "handbook").resolve()
     for lineno, line, in_fence, _ in _iter_lines_with_fence_state(text):
         if in_fence:
             continue
         prose = _strip_inline_code(line)
         for match in MD_LINK_RE.finditer(prose):
-            raw_target = match.group(1).strip().split()[0].strip("<>")
+            stripped = match.group(1).strip()
+            if not stripped:
+                continue
+            raw_target = stripped.split()[0].strip("<>")
             if (
                 not raw_target
                 or raw_target.startswith("#")
@@ -406,6 +491,15 @@ def check_markdown_links(rel: str, text: str, root: Path) -> List[str]:
             if not target_path:
                 continue
             resolved = (base_dir / target_path).resolve()
+            if rel.startswith("handbook/"):
+                try:
+                    resolved.relative_to(handbook_dir)
+                except ValueError:
+                    issues.append(
+                        f"{rel}:{lineno}: [handbook-link] handbook/ link '{raw_target}' "
+                        "must stay inside handbook/; use inline backticks for other paths"
+                    )
+                    continue
             if not resolved.exists():
                 issues.append(
                     f"{rel}:{lineno}: [link] broken link '{raw_target}'"
@@ -459,7 +553,9 @@ def run_checks(root: Path) -> List[str]:
         issues.extend(check_doc_meta(rel, text))
         issues.extend(check_anti_slop(rel, text, meta))
         issues.extend(check_spec_hygiene(rel, text))
+        issues.extend(check_spec_vendor_neutrality(rel, text))
         issues.extend(check_glossary_synonyms(rel, text, banned))
+        issues.extend(check_unclosed_fences(rel, text))
         issues.extend(check_castle_fences(rel, text, registered_codes))
         issues.extend(check_markdown_links(rel, text, root))
     issues.extend(check_rule_ids(files_by_rel))
