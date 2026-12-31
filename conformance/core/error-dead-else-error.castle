@@ -1,0 +1,26 @@
+// @scenario Dead else raise after every visible error leaf is handled is rejected
+// @rule [errors.handle.1]
+// @stage check
+// @expect fail:castle/dead-error-arm
+// @hint remove the redundant else raise clause
+// @why An else re-raise clause with no remaining unhandled leaves is dead code.
+
+error PaymentError {
+  Declined(reason: String),
+  Timeout,
+}
+
+pure fn charge(code: Int): String raises PaymentError {
+  if code == 0 {
+    raise PaymentError.Declined("bad")
+  }
+  raise PaymentError.Timeout
+}
+
+pure fn handle_all(code: Int): String raises {
+  try charge(code) {
+    PaymentError.Declined(reason) => reason
+    PaymentError.Timeout => "timeout"
+    else raise
+  }
+}

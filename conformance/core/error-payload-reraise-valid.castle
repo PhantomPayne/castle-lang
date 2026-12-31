@@ -1,0 +1,41 @@
+// @scenario Multi-field error payload survives bare raise re-raise intact
+// @rule [errors.leaves.1]
+// @rule [errors.handle.1]
+// @rule [values.eval.2]
+// @stage run
+// @expect pass
+// @why Bare raise inside a handler arm re-raises the matched leaf with its original structured payload unchanged.
+
+error PaymentError {
+  Declined(reason: String, retryable: Bool),
+  Timeout,
+}
+
+pure fn charge(code: Int): String raises PaymentError {
+  if code == 0 {
+    raise PaymentError.Declined(reason: "insufficient", retryable: true)
+  }
+  if code == 1 {
+    raise PaymentError.Timeout
+  }
+  "ok"
+}
+
+pure fn attempt(code: Int): String raises {
+  try charge(code) {
+    PaymentError.Declined => raise
+    PaymentError.Timeout => raise
+  }
+}
+
+fn scenario(): Bool {
+  let declined_msg = try attempt(0) {
+    PaymentError.Declined(reason, retryable) => "${reason}:${retryable}"
+    PaymentError.Timeout => "timeout"
+  }
+  let timeout_msg = try attempt(1) {
+    PaymentError.Declined(reason, retryable) => "${reason}:${retryable}"
+    PaymentError.Timeout => "timeout"
+  }
+  declined_msg == "insufficient:true" && timeout_msg == "timeout"
+}

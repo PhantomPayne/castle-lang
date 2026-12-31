@@ -1,0 +1,16 @@
+// @scenario Calling a raising function without try or a handler is rejected
+// @rule [errors.try.1]
+// @stage check
+// @expect fail:castle/unhandled-error
+// @hint mark the call with try or handle its errors with try expr { ... }
+// @why Every propagating call must be marked with try so early exits stay visible in diffs.
+
+error NotFound
+
+pure fn lookup(id: Int): String raises NotFound {
+  raise NotFound
+}
+
+pure fn display(id: Int): String raises NotFound {
+  lookup(id)
+}

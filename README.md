@@ -9,9 +9,10 @@
 > illustrative while the compiler and hosts are being built.
 
 Agents write code faster than people can review it. Castle shifts part of that
-review into tooling: code declares the capabilities it needs, the errors it can
-raise, and the invariants data must hold; the compiler exposes behavior as
-queryable tables; and WebAssembly hosts enforce the sandbox at runtime.
+review into tooling: code declares the capabilities it needs, which functions
+can fail, the error sets published boundaries can raise, and the invariants data
+must hold; the compiler exposes behavior as queryable tables; and WebAssembly
+hosts enforce the sandbox at runtime.
 
 ## What Castle Looks Like
 
@@ -37,7 +38,7 @@ fn capture(order: Order): Order
   uses PaymentService raises PaymentError
   given order.payment is .Authorized becomes .Captured
 {
-  let payment_id = PaymentService.capture(
+  let payment_id = try PaymentService.capture(
     auth_id: order.payment.auth_id,
     amount: order.total,
   )

@@ -1,0 +1,21 @@
+// @scenario Unparenthesized try expression in if head position is rejected
+// @rule [errors.handle.1]
+// @rule [values.eval.2]
+// @stage parse
+// @expect fail:castle/try-in-head
+// @hint bind the try result with let on its own line before if, or wrap it in parentheses
+// @why Unparenthesized try in block-headed positions creates brace ambiguity with the statement body.
+
+error NotFound
+
+pure fn exists(id: Int): Bool raises NotFound {
+  raise NotFound
+}
+
+pure fn label(id: Int): String raises {
+  if try exists(id) {
+    "found"
+  } else {
+    "missing"
+  }
+}

@@ -1,0 +1,26 @@
+// @scenario Passing a callback whose error set exceeds the parameter set is rejected
+// @rule [errors.callbacks.1]
+// @stage check
+// @expect fail:castle/undeclared-error
+// @hint widen the callback parameter error set or handle ExtraError inside the callee
+// @why Callback subset subtyping forbids passing a function that can raise leaves outside the parameter contract.
+
+error ApiError {
+  NotFound,
+}
+
+error ExtraError
+
+pure fn failing(code: Int): String raises ExtraError {
+  raise ExtraError
+}
+
+pure fn run_handler(code: Int, handler: pure fn(Int): String raises ApiError): String {
+  try handler(code) {
+    ApiError.NotFound => "404"
+  }
+}
+
+pure fn main_check(code: Int): String {
+  run_handler(code: code, handler: failing)
+}

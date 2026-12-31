@@ -1,0 +1,12 @@
+// @scenario Bare raise outside a handler arm or else block is rejected
+// @rule [errors.handle.1]
+// @stage check
+// @expect fail:castle/invalid-raise
+// @hint name an error leaf to raise, or use bare raise only inside a handler arm or else block
+// @why Bare raise re-raises the active matched error and has no meaning outside a handler.
+
+error NotFound
+
+pure fn fail_now(): String raises NotFound {
+  raise
+}

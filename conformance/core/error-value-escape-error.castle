@@ -1,0 +1,22 @@
+// @scenario Storing err diagnostic metadata as a value is rejected
+// @rule [errors.channel.1]
+// @rule [errors.else.1]
+// @stage check
+// @expect fail:castle/error-value-escape
+// @hint read only err.name inside the else block instead of storing err
+// @why Neither error sets, error leaves, nor err metadata bindings are first-class values.
+
+error NotFound
+
+fn fetch(id: Int): String raises NotFound {
+  raise NotFound
+}
+
+fn load(id: Int): String raises {
+  try fetch(id) {
+    else(err) {
+      let saved = err
+      raise
+    }
+  }
+}

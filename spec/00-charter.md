@@ -18,9 +18,10 @@ affect, and which guarantees still hold.
 
 ### Declare what code can do
 
-Programs declare the capabilities they need, the errors they can raise, and
-the invariants data must hold, with no ambient I/O, hidden exceptions, or
-opaque closures.
+Programs declare the capabilities they need, which functions can fail, the
+error sets published boundaries can raise, and the invariants data must hold,
+with no ambient I/O, hidden exceptions, or opaque closures. The compiler
+infers error sets for internal helpers marked with bare `raises`.
 
 ### Expose behavior as data
 
@@ -121,7 +122,7 @@ like Lean and Coq are too heavy for everyday apps, while untyped discipline
 and castable brand types rot during refactors. Castle takes the middle ground:
 validate data once where it enters, let the type remember what passed, make
 allowed state transitions explicit and checked at compile time, and forbid
-catch-all branches in `match` and error-handling (`catch`) that swallow new
+catch-all branches in `match` and error-handling (`try`) that swallow new
 error or closed-variant cases.
 
 ### Open tables for everything in your code
@@ -189,7 +190,7 @@ scoped, and testable:
   termination never rewinds external effects; retries, transactions, and
   persistence are explicit.
 - **No `null` and no catch-all error swallowing.** Missing values are
-  explicit, and catch-all branches in `match` and error-handling (`catch`)
+  explicit, and catch-all branches in `match` and error-handling (`try`)
   cannot silently hide newly added error or closed-variant cases.
 
 ## How We Decide (Doctrine)

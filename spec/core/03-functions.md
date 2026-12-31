@@ -19,9 +19,10 @@ and type, and every declaration specifies an explicit return type, including
 `: Void`; omitting the return type fails with
 `error[castle/return-type-required]`. Overloading is forbidden (one name, one
 signature; duplicate names fail with `error[castle/duplicate-declaration]`).
-Declaration casing is strict: types, variant cases, and type parameters use
-`Upper`; functions, fields, and locals use `lower`; built-in constants use
-`UPPER_CASE` (`error[castle/invalid-identifier-casing]`). Generic declarations
+Declaration casing is strict: types, error declarations, variant cases, error
+leaves, and type parameters use `Upper`; functions, fields, and locals use
+`lower`; built-in constants use `UPPER_CASE`
+(`error[castle/invalid-identifier-casing]`). Generic declarations
 accept unbounded data-type parameters (`fn first<T>(xs: List<T>): Option<T>`,
 constrained by [types.data.1]).
 
@@ -31,18 +32,19 @@ pure fn first_or_zero(xs: List<Int>): Int {
 }
 ```
 
-**[fn.decl.2]** A `pure fn` cannot reach any capability or let any raised
-error escape, checked transitively at its definition. Calling a capability,
-calling a non-`pure` function parameter, or letting a raised error escape fails
-at the `pure fn` declaration with `error[castle/pure-function-violation]`.
+**[fn.decl.2]** A `pure fn` cannot reach any capability, checked
+transitively at its definition. Calling a capability or a non-`pure` function
+parameter fails at the `pure fn` declaration with
+`error[castle/pure-function-violation]`. A `pure fn` may declare `raises`
+([errors.infer.1]).
 
 ## Named Functions Only
 
 **[fn.values.1]** Function types (`fn(A): B`, `pure fn(A): B`) may appear
 **only as the whole type of a parameter**. Anonymous lambdas, capturing
 closures, trailing block parameters, returning functions, storing functions in
-records/variants/collections/`let` bindings, or instantiating a generic type
-parameter with a function type all fail with
+records/variants/error payloads/collections/`let` bindings, or instantiating
+a generic type parameter with a function type all fail with
 `error[castle/function-value-escape]`.
 
 A function parameter may be forwarded whole to another call, and qualified
@@ -50,7 +52,8 @@ functions (such as `String.trim`) may be passed as function arguments. Indirect
 calls through `fn(...)` parameters are always positional (including when
 piped), determined by the static callee kind. A `pure fn` parameter accepts
 only functions declared `pure fn`. An open `fn(...)` parameter propagates the
-supplied function's capability and error reach into the caller. Parameterized
+supplied function's capability reach into the caller; callback error sets are
+either infallible or concrete `raises E` ([errors.callbacks.1]). Parameterized
 higher-order helpers pass context explicitly:
 
 ```castle:pseudo
@@ -83,8 +86,9 @@ Calls are direct (`f(...)`) or qualified (`Name.lower(...)`, reserved in core
 for built-in namespaces and capabilities). Unresolved identifiers or qualified
 names fail with `error[castle/unresolved-name]`. Qualified casing is strict:
 `Name.lower` names a function or capability operation, `Name.Upper` names a
-variant case constructor, and `Name.UPPER_CASE` names a built-in constant (such
-as `Int.MIN`); violations fail with `error[castle/invalid-identifier-casing]`.
+variant case constructor or grouped error leaf, and `Name.UPPER_CASE` names a
+built-in constant (such as `Int.MIN`); violations fail with
+`error[castle/invalid-identifier-casing]`.
 
 ### Declared-Arity Labeling
 
@@ -120,9 +124,10 @@ to parameter 0 (never the first unfilled parameter), and validates the
 remaining arguments against `f`'s remaining parameters under [fn.calls.2]
 (`error[castle/call-argument-error]`). For 2+-parameter functions, every
 remaining argument inside `(...)` stays labeled (`xs |> List.get(index: 0)`).
-The right-hand side must be a function call (`x |> f()`, never bare `x |> f`);
-non-call targets, variant cases, and `newtype` constructors fail with
-`error[castle/invalid-pipe-target]`.
+The right-hand side must be a function call (`x |> f()`, never bare `x |> f`)
+or a propagating call `x |> try f(...)` ([errors.try.1], with no handler block
+inside a pipe step); non-call targets, handler blocks, variant cases, and
+`newtype` constructors fail with `error[castle/invalid-pipe-target]`.
 
 ```castle:valid
 pure fn normalize(raw: String): String {

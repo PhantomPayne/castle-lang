@@ -1,0 +1,15 @@
+// @scenario Raising an error group name instead of a leaf is rejected
+// @rule [errors.leaves.1]
+// @stage check
+// @expect fail:castle/invalid-raise
+// @hint raise a specific leaf such as PaymentError.Timeout instead of the group name
+// @why A grouped error name denotes an error set, never a single error leaf.
+
+error PaymentError {
+  Declined(reason: String),
+  Timeout,
+}
+
+pure fn fail_group(): String raises PaymentError {
+  raise PaymentError
+}

@@ -1,0 +1,22 @@
+// @scenario else => catch-all arm in try error handler is rejected
+// @rule [errors.handle.1]
+// @stage check
+// @expect fail:castle/error-catch-all
+// @hint list every reachable error leaf explicitly instead of using else =>
+// @why else => swallows newly added error leaves without a source edit.
+
+error PaymentError {
+  Declined(reason: String),
+  Timeout,
+}
+
+pure fn charge(amount: Int): String raises PaymentError {
+  raise PaymentError.Timeout
+}
+
+pure fn pay(amount: Int): String {
+  try charge(amount) {
+    PaymentError.Declined(reason) => reason
+    else => "failed"
+  }
+}

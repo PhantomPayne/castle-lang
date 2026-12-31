@@ -1,0 +1,16 @@
+// @scenario Error escaping a function without a raises clause is rejected
+// @rule [errors.boundaries.1]
+// @stage check
+// @expect fail:castle/undeclared-error
+// @hint add raises to the signature or handle the error locally
+// @why Omitting raises declares the empty error set.
+
+error NotFound
+
+pure fn lookup(id: Int): String raises NotFound {
+  raise NotFound
+}
+
+pure fn display(id: Int): String {
+  try lookup(id)
+}
