@@ -9,7 +9,7 @@ Canonical terminology for Castle specifications and diagnostics.
 | Term | Meaning |
 |---|---|
 | `capability` | A host-provided or locally `provides`-wired authority declared in `uses` |
-| `data type` | A value type built from Castle's closed set of value kinds supporting structural `==`, internal hashing, and tooling-only `Debug` (excludes future WIT resources and handles) |
+| `data type` | A value type built from Castle's closed set of value kinds supporting structural `==`, internal hashing, and tooling-only `Debug` (excludes WIT resources and handles) |
 | `deep-path spread` | A same-type record update literal modifying nested record fields by dotted path (`Config { ...cfg, db.pool.size: 20 }`) |
 | `drawbridge` | The composition-root boundary declaration connecting Castle exports and `requests`/`provides` capabilities to a WIT world |
 | `external effect` | An observable action outside the guest executed across a capability boundary |

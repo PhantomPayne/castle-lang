@@ -2,10 +2,6 @@
 
 # Castle Threat Model & Trust Boundaries
 
-> **Working model (`craft=co-rough`, `certainty=likely`).** Built with
-> [`handbook/threat-modeling.md`](../handbook/threat-modeling.md) and earmarked
-> for security review as compiler, design, and host implementations land.
-
 Castle separates three security properties and never conflates them:
 **possessing authority** (a component holds an import or grant), **exercising
 authority** (a taken runtime path invokes it), and **disclosing data** (data

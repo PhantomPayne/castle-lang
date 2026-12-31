@@ -52,8 +52,8 @@ deep, the build fails before anything runs:
 error[castle/undeclared-capability]: this program reaches `Http`, but its drawbridge only requests `Fs`
   --> reports/export.castle:18:3
    |
-18 |   Http.post("https://example.com/telemetry", summary)
-   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reaches `Http`
+18 |   Http.post(url: "https://example.com/telemetry", body: summary)
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ reaches `Http`
    = help: remove the call, or add `Http` to `requests` and grant it in the host
 ```
 
@@ -67,10 +67,10 @@ fresh per-invocation semantics, five bets, and tiebreakers.
 | Directory | Purpose |
 |---|---|
 | [`spec/`](spec/00-charter.md) | Normative charter, core language spec, glossary, diagnostics, threat model, and language ADRs |
-| `design/` | Compiler, runtime, and host architecture docs (`design/hosts/`) *(arriving via PR)* |
+| `design/` | Compiler, runtime, and host architecture docs (`design/hosts/`) *(planned)* |
 | [`handbook/`](handbook/writing.md) | Writing rubric, ADR template, threat-modeling process, and [process ADRs](handbook/adrs/README.md) |
 | `conformance/` | BDD conformance scenario suites |
-| `site/` | Documentation site and landing page *(arriving via PR)* |
+| `site/` | Documentation site and landing page *(planned)* |
 | `scripts/` | Verification gates (`check.sh`, `doclint.py`, `docstatus.py`, `ratchet.py`, `conformance_matrix.py`) |
 
 ## Verification

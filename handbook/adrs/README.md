@@ -24,8 +24,6 @@ Name files `NNNN-short-kebab-title.md` (zero-padded 4-digit sequence). Copy
 [`../adr-template.md`](../adr-template.md) and compact accepted changes directly
 into the relevant guide, script, or site plugin.
 
-## Index
-
-- [`0001-compacted-spec-and-knowledge-altitudes.md`](0001-compacted-spec-and-knowledge-altitudes.md) (`accepted-compacted`)
-- [`0002-bdd-scenarios-and-starlight-embeds.md`](0002-bdd-scenarios-and-starlight-embeds.md) (`accepted-compacted`)
-- [`0003-threat-modeling-process.md`](0003-threat-modeling-process.md) (`accepted-compacted`)
+Read ADRs when you need the rationale ("why") and rejected alternatives behind
+a settled `handbook/` guide or tooling choice. Current process rules always
+live in `handbook/` itself, so this folder omits a duplicate file list.

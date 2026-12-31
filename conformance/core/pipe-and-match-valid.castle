@@ -1,6 +1,6 @@
 // @scenario Pipe chain feeds into exhaustive match cleanly
-// @rule [fn.calls.2]
-// @rule [fn.match.1]
+// @rule [fn.calls.3]
+// @rule [fn.match.2]
 // @stage run
 // @expect pass
 // @why Plain qualified calls chained with |> compose uniformly with exhaustive variant matching.

@@ -3,7 +3,7 @@
 // @stage check
 // @expect fail:castle/invalid-narrowing
 // @hint use match or a positive `if user is .Some(name)` branch
-// @why Payload bindings are sound only in positive && conjuncts of if or guard conditions.
+// @why Payload bindings are sound only in positive && conjuncts of if conditions.
 
 fn greeting(user: Option<String>): String {
   if !(user is .Some(name)) {

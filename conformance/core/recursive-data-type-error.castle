@@ -1,5 +1,5 @@
 // @scenario Recursive data type declarations are rejected in core
-// @rule [types.data.1]
+// @rule [types.data.2]
 // @stage check
 // @expect fail:castle/recursive-data-type
 // @hint model tree structures with flat indexed collections in core

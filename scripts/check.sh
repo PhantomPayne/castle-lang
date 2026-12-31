@@ -49,14 +49,18 @@ opted_out() {
 }
 
 py_run() {
-  if command -v uv >/dev/null 2>&1; then
-    uv run --no-sync python "$@"
-  else
-    python3 "$@"
+  if ! command -v uv >/dev/null 2>&1; then
+    echo "uv not installed; install uv and run: uv sync --locked" >&2
+    return 1
   fi
+  uv run --no-sync python "$@"
 }
 
 ensure_py_env() {
+  if ! command -v uv >/dev/null 2>&1; then
+    echo "uv not installed; install uv and run: uv sync --locked" >&2
+    return 1
+  fi
   if ! py_run -c "import markdown_it" >/dev/null 2>&1; then
     echo "Python tooling dependencies missing or outdated; run: uv sync --locked" >&2
     return 1

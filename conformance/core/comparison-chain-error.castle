@@ -2,9 +2,9 @@
 // @rule [values.operators.1]
 // @stage parse
 // @expect fail:castle/comparison-chain
-// @hint (a == b) == true
-// @why Non-associative comparisons prevent misleading chains such as a == b == true.
+// @hint (a < b) && (b < c)
+// @why Non-associative comparisons prevent misleading chains such as a < b < c.
 
-fn chained(a: Int, b: Int): Bool {
-  a == b == true
+fn chained(a: Int, b: Int, c: Int): Bool {
+  a < b < c
 }

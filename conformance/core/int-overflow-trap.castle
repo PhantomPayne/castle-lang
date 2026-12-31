@@ -1,5 +1,5 @@
 // @scenario Signed 64-bit Int overflow traps at runtime
-// @rule [values.primitives.2]
+// @rule [values.int.2]
 // @stage run
 // @expect trap:castle/integer-overflow
 // @why Silent integer wraparound hides arithmetic bugs instead of failing loudly.

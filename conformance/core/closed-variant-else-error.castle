@@ -1,5 +1,5 @@
 // @scenario Catch-all else arm in match over a closed variant is rejected
-// @rule [fn.match.1]
+// @rule [fn.match.2]
 // @stage check
 // @expect fail:castle/closed-domain-else
 // @hint list every Payment case explicitly

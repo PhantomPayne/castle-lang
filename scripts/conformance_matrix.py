@@ -32,6 +32,9 @@ HEADER_STAGE_RE = re.compile(r"^//\s*@stage\s+(\S+)\s*$")
 HEADER_EXPECT_RE = re.compile(r"^//\s*@expect\s+(\S+)\s*$")
 EXPECT_FAIL_RE = re.compile(rf"^fail:({doclint.DIAG_ID_INNER})$")
 EXPECT_TRAP_RE = re.compile(rf"^trap:({doclint.DIAG_ID_INNER})$")
+SCENARIO_FN_RE = re.compile(
+    r"^\s*(?:pure\s+)?fn\s+scenario\s*\(\s*\)\s*:\s*Bool\b", re.MULTILINE
+)
 
 VALID_STAGES = {"parse", "check", "run"}
 VALID_ERROR_LAYERS = doclint.VALID_ERROR_LAYERS
@@ -54,6 +57,7 @@ class ConformanceCase:
     hint: str
     why: str
     header_issues: Tuple[str, ...] = ()
+    has_scenario_fn: bool = True
 
 
 def discover_rules(root: Path) -> List[RuleDef]:
@@ -94,7 +98,8 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
         expect = ""
         hint = ""
         why = ""
-        for line in path.read_text(encoding="utf-8").splitlines():
+        source_text = path.read_text(encoding="utf-8")
+        for line in source_text.splitlines():
             stripped = line.lstrip()
             if not stripped:
                 continue
@@ -200,6 +205,7 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                     hint=hint,
                     why=why,
                     header_issues=tuple(header_issues),
+                    has_scenario_fn=bool(SCENARIO_FN_RE.search(source_text)),
                 ),
             )
         )
@@ -315,6 +321,10 @@ def validate_case(
         )
     if not case.why:
         issues.append(f"{case.rel_path}: missing @why header")
+    if case.stage == "run" and not case.has_scenario_fn:
+        issues.append(
+            f"{case.rel_path}: @stage run scenario must define 'fn scenario(): Bool'"
+        )
     return issues
 
 

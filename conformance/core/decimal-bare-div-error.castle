@@ -1,5 +1,5 @@
 // @scenario Bare division on Decimal is rejected at compile time
-// @rule [values.primitives.3]
+// @rule [values.decimal.2]
 // @stage check
 // @expect fail:castle/decimal-bare-division
 // @hint Decimal.div(dividend: 100.00, divisor: 3.0, scale: 2, rounding: .HalfEven)

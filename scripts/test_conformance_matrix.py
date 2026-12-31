@@ -290,6 +290,23 @@ class ConformanceMatrixTests(unittest.TestCase):
             rules = conformance_matrix.discover_rules(root)
             self.assertEqual([r.rule_id for r in rules], ["real.rule.1"])
 
+    def test_run_stage_requires_scenario_fn(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _seed_spec(root)
+            (root / "conformance" / "missing_fn.castle").write_text(
+                "// @scenario Run stage missing fn scenario(): Bool\n"
+                "// @rule [core.one.3]\n"
+                "// @stage run\n"
+                "// @expect pass\n"
+                "// @why Run scenarios need a standardized entrypoint.\n\n"
+                "fn helper(): Bool { true }\n",
+                encoding="utf-8",
+            )
+            _, issues = conformance_matrix.build_matrix(root)
+            self.assertEqual(len(issues), 1, issues)
+            self.assertIn("fn scenario(): Bool", issues[0])
+
 
 if __name__ == "__main__":
     unittest.main()

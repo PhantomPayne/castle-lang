@@ -194,24 +194,30 @@ scoped, and testable:
 
 ## How We Decide (Doctrine)
 
-When two designs compete, these five tiebreakers decide in order:
+When two designs compete, these six tiebreakers decide in order:
 
-1. **Readable by machines, still readable cold by humans.** When shorter
+1. **Simplicity wins — explicit beats clever machinery.** Solve edge cases with
+   fewer mechanisms and explicit code rather than clever semantic inference,
+   solvers, flags, or hidden state. AI makes explicit code cheap to write and update;
+   clever machinery costs spec budget, predictability, and cold readability
+   forever. If ordinary functions and variants already solve a problem, don't
+   add a language feature.
+2. **Readable by machines, still readable cold by humans.** When shorter
    syntax clashes with making code explicit and queryable, explicit wins, as
    long as a human who did not write the file can still read it cold without a
    decoder ring.
-2. **Every extra word must buy a real fact.** Naming functions, checks,
+3. **Every extra word must buy a real fact.** Naming functions, checks,
    capabilities, and states pays rent because each gives the compiler, tables,
    and rules something concrete to check. If a piece of syntax yields no
    useful fact, cut it.
-3. **The spec fits in one context window.** Agents often learn Castle straight
+4. **The spec fits in one context window.** Agents often learn Castle straight
    from the spec with little training data, so we enforce a hard size budget
    in CI. Duplicate spellings, macros, and convenience sugar that add no new
    facts get cut.
-4. **Errors and diffs are first-class features.** Structured errors that name
+5. **Errors and diffs are first-class features.** Structured errors that name
    the missing fact and the fix, plus behavior diffs, are designed alongside
    every language rule and never bolted on later.
-5. **Put guardrails in the language, not a style guide.** Whenever we can
+6. **Put guardrails in the language, not a style guide.** Whenever we can
    enforce a rule through syntax, sealing, or the host boundary, we do,
    instead of hoping humans and agents remember a note in docs or PR comments.
 

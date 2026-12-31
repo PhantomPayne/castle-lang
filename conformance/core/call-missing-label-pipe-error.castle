@@ -1,6 +1,6 @@
 // @scenario Piping into a 2-parameter function still requires parameter labels
-// @rule [fn.calls.1]
 // @rule [fn.calls.2]
+// @rule [fn.calls.3]
 // @stage check
 // @expect fail:castle/call-argument-error
 // @hint 19.99 |> line_total(quantity: 2)

@@ -76,6 +76,18 @@ Apply these rules whenever drafting or revising docs:
    [adrs/0001-compacted-spec-and-knowledge-altitudes.md](adrs/0001-compacted-spec-and-knowledge-altitudes.md)
    for why we use an overview index + linked sub-docs instead of raising caps or
    compressing prose).
+9. **Write strictly for this repo's live state.** Name the language **Castle**
+   — never working-directory or prototype codenames (`castle1`, `castle2`), PR
+   numbers, or intra-PR revision history. Never narrate what was absent before
+   a change, and never claim to delete things that did not exist on `main`. In
+   compacted `spec/` and `design/` clauses, write timeless contracts instead
+   of temporal filler (`"upcoming chapters"`, `"future WIT resources"`).
+10. **Cut vacuous negatives; keep real boundaries.** Negative statements earn
+    their place when they state a real language boundary a reader might
+    otherwise assume (such as *"no implicit lift from `T` to `Option<T>`"*).
+    Cut empty negatives that assert nothing (*"(none existed prior to this
+    ADR)"*), and in ADRs keep rejected options in `## Against` rather than
+    padding `## Consequences & Costs` with `"Avoids ..."` bullets.
 
 ## 3. Two-Axis Doc Tracking (`kind`, `craft`, `certainty`)
 
@@ -102,10 +114,11 @@ as `skills/castle/SKILL.md`):
 
 How tooling uses these tags:
 
-- `uv run --no-sync python scripts/docstatus.py` lists every tracked doc with
+- `uv run python scripts/docstatus.py` lists every tracked doc with
   counts per `craft` and `certainty` level (supports `--filter craft=ai-draft`).
-- `scripts/doclint.py` validates header syntax on every authored doc and turns
-  on anti-slop checks strictly for `craft=co-focused` and `craft=hand-written`.
+- `scripts/doclint.py` validates header syntax on every authored doc and runs
+  anti-slop checks on **all** authored docs (including `ai-draft` and ADRs);
+  `craft` signals human-review depth to readers and Starlight banners.
 - The Starlight site strips the comment and automatically displays a compact
   status notice on full-page embeds whose `craft` is `ai-draft` or whose
   `certainty` is `exploring`.
@@ -125,8 +138,9 @@ How tooling uses these tags:
 Keep `spec/core/*.md` short and principle-first: state each rule and *why* it
 exists without sprawling "except when..." paragraphs. Put corner-case rulings
 in `conformance/` as runnable `.castle` scenarios with `@scenario`, `@rule`,
-`@stage`, `@expect`, `@hint`, and `@why`, then surface them on the docs site
-with `<Scenarios rule="section.topic.*" />`.
+`@stage`, `@expect`, `@hint`, and `@why` (`@stage run` scenarios define
+`fn scenario(): Bool`), then surface them on the docs site with
+`<Scenarios rule="section.topic.*" />`.
 
 ## 5. Spec Altitude & Promotion Checklist
 
@@ -142,7 +156,7 @@ with `<Scenarios rule="section.topic.*" />`.
   Rust host into one specific store, pool, or artifact-loading mechanism, cut
   it from `spec/` and move it to `design/hosts/`.
 
-### Spec Review Checklist
+### Spec & ADR Review Checklist
 
 1. **Cut mechanisms, don't defend them.** Delete stores, pools, caches, runtime
    flags, and file-loading tactics from `spec/`; state only the observable
@@ -155,6 +169,18 @@ with `<Scenarios rule="section.topic.*" />`.
    positive control showing valid work succeeds.
 5. **Say less to fix over-claims.** Narrow to the actual goal or cut the
    misplaced detail instead of bolting on disclaimers.
+6. **No ghost history or codenames.** Flag `castle1`/`castle2`, PR numbers,
+   intra-PR diff narration, or claims of deleting features absent from `main`.
+7. **No vacuous negatives or padded consequences.** Flag empty negatives
+   asserting nothing existed before, and verify ADR `Consequences & Costs`
+   lists only real consequences, actual repo deletions, and accepted costs
+   (rejected options belong in `Against`).
+8. **No temporal filler in compacted specs.** Replace `"upcoming"` / `"future"`
+   hedging in normative `spec/` clauses with timeless rules (roadmap items
+   live outside compacted specs).
+9. **Consistent diagnostic IDs and clean prose early.** Verify every
+   diagnostic uses `<namespace>/<slug>` (`castle/<slug>`), and catch
+   meta-openers, filler words, and em-dash stacking even on `co-rough` docs.
 
 ### Promotion: `ai-draft` → `co-rough`
 
