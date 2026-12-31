@@ -152,13 +152,38 @@ with `<Scenarios rule="section.topic.*" />`.
 5. **Say less to fix over-claims.** Narrow to the actual goal or cut the
    misplaced detail instead of bolting on disclaimers.
 
-### Promotion Checklist (`ai-draft` → `co-focused` / `hand-written`)
+### Promotion: `ai-draft` → `co-rough`
 
-Before bumping a doc's `craft` tag to `co-focused` or `hand-written`:
+A doc may move from `ai-draft` to `co-rough` after an interactive pass
+together without extra ceremony once:
+
+1. Direction, structure, and scope have been checked with the owner (not an
+   untouched AI scaffold).
+2. The page serves one Diátaxis `kind` and has no leftover placeholder stubs or
+   un-specced mechanisms.
+3. `certainty` stays honest (typically `exploring` or `likely` until closely
+   reviewed).
+4. `./scripts/check.sh` passes.
+
+### Promotion: `co-rough` → `co-focused` / `hand-written`
+
+Moving to `co-focused` or `hand-written` **requires explicit owner sign-off**
+(agents never auto-promote a doc to either level). Prompt the owner to check
+whether a doc is ready for `co-focused` when:
+
+- You just completed a close pass together covering structure, tradeoffs, and
+  wording.
+- An unanchored fresh-context critique (`local-panel` or fresh subagent) ran
+  and its findings were resolved with the owner.
+- A doc is moving to `certainty=settled` as long-lived normative or process
+  prose and already reads cleanly without anti-slop flags.
+
+Before bumping:
 
 1. Confirm the page serves exactly one Diátaxis `kind`.
 2. Delete every throat-clearing or meta-prose opener.
-3. Put real code, compiler output, or a concrete diff near the top.
+3. Put real code, compiler output, or a concrete diff near the top (or link
+   directly to it from directional docs).
 4. For high-stakes docs, run an unanchored fresh-context critique
    (`local-panel` or fresh subagent without prior rationale), then filter every
    suggested addition against the **Don't Over-Promise** bar in
