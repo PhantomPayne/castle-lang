@@ -1,0 +1,220 @@
+<!-- doc: kind=reference craft=co-rough certainty=likely -->
+
+# Core: Types, Records, Variants & `Option`
+
+Nominal type declarations, same-type and deep-path record spread, `Option<T>`,
+collections, and universal structural equality. Rationale lives in
+[ADR 0005](../adrs/0005-universal-structural-equality.md),
+[ADR 0006](../adrs/0006-option-builtin-variant.md),
+[ADR 0008](../adrs/0008-same-type-and-deep-path-spread.md),
+[ADR 0010](../adrs/0010-labeled-calls-by-arity.md), and
+[ADR 0013](../adrs/0013-no-recursive-data-types-in-core.md).
+
+## Data Types
+
+- **[types.data.1]** Castle's **data types** are closed by **kind**: the eight
+  primitives (`Bool`, `Int`, `Decimal`, `Float`, `String`, `Bytes`, `Void`,
+  `Never`), `Option<T>`, `List<T>`, `Map<K, V>`, `Set<T>`, `record`, `variant`,
+  and `newtype` wrapping data types. Future stdlib nominal value types (such as
+  `Date`, `Instant`, and `Duration`) participate automatically through these
+  kinds. Future WIT resources and handles are outside this set. Data types may
+  not refer to themselves directly or indirectly through other declarations or
+  type arguments (`error[recursive-data-type]`). `Void` is allowed in internal
+  records and collections (WIT boundary restrictions live in
+  [values.primitives.6]). Unbounded generic type parameters accept data types
+  only; function types in generic argument positions fail with
+  `error[function-value-escape]` instead, and any other non-data type fails
+  with `error[non-data-type-arg]`.
+
+## Records
+
+- **[types.records.1]** A `record` is a nominal immutable collection of named,
+  typed fields, optionally parameterized by generic type arguments.
+  Construction requires every field explicitly (there are no record defaults);
+  omitting a field fails with `error[missing-record-field]`. Shorthand
+  `User { id, name }` fills fields from identically named locals. Field reads
+  use `value.field`; reading a nonexistent field fails with
+  `error[unknown-field]`.
+
+```castle:valid
+record PoolConfig {
+  size: Int,
+  timeout_ms: Int,
+}
+
+record DbConfig {
+  host: String,
+  port: Int,
+  pool: PoolConfig,
+}
+
+record Config {
+  env: String,
+  db: DbConfig,
+}
+```
+
+## Record Spread & Deep-Path Spread
+
+- **[types.spread.1]** A record update literal may copy unchanged fields from
+  a single source value of the **exact same nominal record type and type
+  arguments**. Cross-type spread fails with `error[cross-type-spread]`. At most
+  one spread entry is permitted, and it must appear first in the literal;
+  otherwise parsing fails with `error[spread-must-be-first]`. The base
+  expression evaluates exactly once before any override expression.
+
+- **[types.spread.2]** Overrides may use dotted paths to update nested record
+  fields (`Config { ...cfg, db.pool.size: 20 }`). Paths are grouped by prefix
+  before desugaring into nested same-type spreads so sibling updates both apply
+  without clobbering each other. Deep-path traversal walks record fields only;
+  stepping through `Option<R>`, variant payloads, or `newtype` `.value` fails
+  with `error[invalid-spread-path]`. Naming the same field twice fails with
+  `error[duplicate-field]`, and combining a prefix with a nested path (such as
+  `db:` and `db.pool.size:`) fails with `error[overlapping-spread-path]`. A
+  spread that leaves no surviving field outside its written leaf paths fails
+  with `error[dead-spread]`; deadness is checked over the written leaf paths,
+  never over intermediate desugared inner spreads. Rebuilding a field drops
+  content refinements on the rebuilt path.
+
+```castle:valid
+record PoolConfig {
+  size: Int,
+  timeout_ms: Int,
+}
+
+record DbConfig {
+  host: String,
+  port: Int,
+  pool: PoolConfig,
+}
+
+record Config {
+  env: String,
+  db: DbConfig,
+}
+
+fn prod_config(cfg: Config): Config {
+  Config {
+    ...cfg,
+    db.host: "db.internal",
+    db.pool.size: 20,
+  }
+}
+```
+
+## Closed Variants
+
+- **[types.variants.1]** A `variant` is a nominal closed tagged set of named
+  cases. Cases may carry zero fields, a single payload field, or multiple
+  labeled payload fields. Single-field cases take a positional argument with
+  **no label** (`Shape.Circle(2.0)`, `.Some(5)`); field names stay on
+  declarations for narrowed reads (`opt.value`, `order.payment.auth_id`).
+  Multi-field cases require labels on every argument in declaration order.
+  Violations fail with `error[invalid-variant-payload]`. Variant constructors
+  are not functions and cannot be passed or piped into. At WIT boundaries,
+  multi-field cases map to a synthesized WIT record payload.
+
+```castle:valid
+variant Payment {
+  Pending,
+  Authorized(auth_id: String),
+  Captured(payment_id: String, amount: Decimal),
+}
+```
+
+- **[types.variants.2]** A leading-dot constructor `.Upper` requires an
+  expected variant type from context (binding annotation, parameter, return,
+  field, `==`/`!=` operand, or `match` arm). Without an expected type, it fails
+  with `error[untyped-leading-dot]`; write `TypeName.Case` instead.
+  Leading-dot lowercase names (`.lower`) in expression position are reserved
+  for queries.
+
+## `newtype`
+
+- **[types.newtypes.1]** A `newtype` defines a distinct nominal single-field
+  wrapper (`newtype OrderId(Int)`) constructed positionally with no label
+  (`OrderId(42)`, never `OrderId(value: 42)`) and unwrapped solely via
+  `.value`. A `newtype` never delegates arithmetic or string interpolation, and
+  its constructor is not a function (neither passable nor pipeable).
+
+```castle:valid
+newtype OrderId(Int)
+
+fn raw_id(id: OrderId): Int {
+  id.value
+}
+```
+
+## `Option<T>`
+
+- **[types.option.1]** Optional values use the built-in 2-case nominal variant
+  `Option<T>` with cases `.Some(value: T)` and `.None`, mapping 1-to-1 to WIT
+  `option<T>`. Types never flatten: `Option<Option<T>>` stays distinct from
+  `Option<T>`, so `List<Option<Int>>` and `Map<String, Option<Int>>` compose
+  without special generic rules. There is no implicit lift from `T` to
+  `Option<T>`, no `T?` syntax, and no `some`/`none` keyword. Write `.Some(v)`
+  or `.None` when the type is expected, or `Option.Some(v)` otherwise.
+
+- **[types.option.2]** Optional chaining (`?.`) traverses **record fields
+  only** and joins one `Option` layer per step: if `e: Option<R>` and field
+  `f` has type `F`, `e?.f` yields `Option<G>` when `F` is `Option<G>` and
+  `Option<F>` otherwise (inside generic code, an unresolved type parameter
+  counts as non-`Option`). Applying `?.` to a non-`Option` receiver, to
+  `Option<Option<R>>`, or to a non-field step fails with
+  `error[invalid-optional-chain]`. Chaining applies per step, so `a?.b.c` fails
+  (use `a?.b?.c`).
+
+```castle:valid
+record Profile {
+  name: String,
+}
+
+record User {
+  profile: Option<Profile>,
+}
+
+fn display_name(user: Option<User>): String {
+  user?.profile?.name or "anon"
+}
+```
+
+- **[types.option.3]** The `or` operator is lazy and right-associative,
+  sitting directly below `|>` and above comparisons, `&&`, and `||`
+  [values.operators.1]. For a left-hand operand of type `Option<T>`, the
+  right-hand operand must have type `T` or `Never` (yielding `T`), so
+  `a or b or "anon"` parses as `a or (b or "anon")`. A non-`Option` left-hand
+  operand (such as `Bool`) or incompatible right-hand operand fails with
+  `error[invalid-or-operand]`. A `|>` to the right of `or` in the same chain
+  requires parentheses (`error[or-pipe-precedence]`), while
+  `m |> Map.get(key: "k") or "x"` is valid.
+
+## Collections
+
+- **[types.collections.1]** Castle provides three immutable collection types:
+  - `List<T>` with literal `[a, b]`
+  - `Map<K, V>` with literal `["k": v]` (`Map.empty()` for empty maps) and
+    **insertion-ordered** iteration; duplicate constant keys in a `Map` literal
+    fail with `error[duplicate-map-key]` (for dynamic keys evaluated left to
+    right, the later entry overwrites the earlier entry at its position)
+  - `Set<T>` constructed via `Set.empty()` or `Set.from_list([...])` with
+    **insertion-ordered** iteration
+
+  Lookups use safe functions returning `Option<T>` — for example,
+  `Map.get(map: m, key: k)` / `m |> Map.get(key: k)` and
+  `List.get(items: xs, index: i)` / `xs |> List.get(index: i)` — rather than
+  trapping index syntax.
+
+## Universal Structural Equality & Tooling `Debug`
+
+- **[types.equality.1]** Every data type supports structural `==` and `!=` with
+  no user overrides:
+  - `Decimal` compares normalized values (`1.0 == 1.00`).
+  - `Float` compares canonicalized finite values (`-0.0f` is `+0.0f`).
+  - `{} == {}` evaluates to `true` (for `Void`).
+  - `Map` and `Set` equality **ignores insertion order**, even though iteration
+    preserves insertion order.
+
+  Any data type may be a `Map` key or `Set` element; Castle exposes no
+  user-facing `Hash` method and freezes no hash algorithm. Built-in `Debug`
+  formatting is restricted to test and diagnostic tooling and is not available
+  for production string interpolation.

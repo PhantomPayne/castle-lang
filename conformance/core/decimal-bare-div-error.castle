@@ -1,0 +1,10 @@
+// @scenario Bare division on Decimal is rejected at compile time
+// @rule [values.primitives.3]
+// @stage check
+// @expect fail:decimal-bare-division
+// @hint Decimal.div(dividend: 100.00, divisor: 3.0, scale: 2, rounding: .HalfEven)
+// @why Implicit rounding hides scale and rounding policy at division sites.
+
+fn split_bill(): Decimal {
+  100.00 / 3.0
+}

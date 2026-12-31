@@ -1,0 +1,10 @@
+// @scenario Method-call syntax is rejected in favor of qualified calls and pipes
+// @rule [fn.calls.1]
+// @stage parse
+// @expect fail:method-syntax-unsupported
+// @hint List.len(items)
+// @why One uniform call spelling avoids type-attached impl blocks, self receivers, and extension methods.
+
+fn count(items: List<Int>): Int {
+  items.len()
+}

@@ -6,7 +6,7 @@ Checks:
   2. Normative hygiene in spec/ prose (no TBDs/TODOs/FIXMEs/open questions/amended by/superseded by)
   3. Canonical glossary enforcement (bans synonyms from spec/glossary.md in spec/ prose)
   4. Unique normative rule IDs **[section.topic.N]** and valid references across docs
-  5. Concrete E0xxx error codes registered in spec/diagnostics.md
+  5. Concrete kebab-case error[slug] / trap[slug] citations registered in spec/diagnostics.md
   6. Explicit castle:* tags on Castle code fences in spec/, guide/, skills/
   7. Unclosed markdown fenced blocks reported loudly across all .md files
   8. Relative markdown links resolve, and handbook/ links stay inside handbook/
@@ -38,12 +38,14 @@ HYGIENE_RE = re.compile(
 RULE_ID_INNER = r"[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[0-9]+"
 RULE_DEF_RE = re.compile(rf"\*\*\[({RULE_ID_INNER})\]\*\*")
 RULE_REF_RE = re.compile(rf"\[({RULE_ID_INNER})\]")
-ERROR_RANGE_RE = re.compile(r"`?E0\d{3}`?\s*[–-]\s*`?E0\d{3}`?")
-ERROR_CODE_RE = re.compile(r"\b(E0\d{3})\b")
-REGISTRY_CODE_RE = re.compile(r"^\|\s*`(E0\d{3})`\s*\|")
+DIAG_SLUG_INNER = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
+DIAG_SLUG_FULL_RE = re.compile(rf"^{DIAG_SLUG_INNER}$")
+ERROR_CITE_RAW_RE = re.compile(r"\berror\[([^\]]+)\]")
+TRAP_CITE_RAW_RE = re.compile(r"\btrap\[([^\]]+)\]")
+REGISTRY_ROW_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*([a-z-]+)\s*\|")
 FENCE_OPEN_RE = re.compile(r"^(`{3,}|~{3,})(.*)$")
 CASTLE_INFO_RE = re.compile(
-    r"^castle:(?:valid|parse-only|grammar|pseudo|error(?:\((E0\d{3})\))?)$"
+    rf"^castle:(?:valid|parse-only|grammar|pseudo|(?P<kind>error|trap)\((?P<slug>{DIAG_SLUG_INNER})\))$"
 )
 INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
@@ -246,23 +248,89 @@ def parse_banned_synonyms(glossary_text: str) -> List[Tuple[str, str]]:
     return banned
 
 
-def parse_registered_error_codes(diagnostics_text: str) -> Set[str]:
-    """Parse registered E0xxx codes under ## Error Registry."""
-    codes: Set[str] = set()
+def check_diagnostics_registry(files_by_rel: Dict[str, str]) -> List[str]:
+    """Validate ## Error Registry and ## Trap Registry rows strictly."""
+    diagnostics_text = files_by_rel.get("spec/diagnostics.md")
+    if not diagnostics_text:
+        return []
+    issues: List[str] = []
+    seen_slugs: Dict[str, Tuple[str, int]] = {}
+    valid_by_section = {
+        "## Error Registry": {"parse", "check"},
+        "## Trap Registry": {"run"},
+    }
+    in_section: Optional[str] = None
+    for lineno, line, in_fence, _ in _iter_lines_with_fence_state(diagnostics_text):
+        if in_fence:
+            continue
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            in_section = stripped if stripped in valid_by_section else None
+            continue
+        if in_section is None or not stripped.startswith("|"):
+            continue
+        parts = [p.strip() for p in stripped.strip("|").split("|")]
+        if len(parts) < 2:
+            continue
+        raw_slug, layer = parts[0], parts[1]
+        if raw_slug.lower() in {"slug", "code"} or set(raw_slug) <= {"-", ":"}:
+            continue
+        slug = raw_slug.strip("`").strip()
+        if not DIAG_SLUG_FULL_RE.match(slug):
+            issues.append(
+                f"spec/diagnostics.md:{lineno}: [diagnostics-registry] "
+                f"malformed slug '{raw_slug}'"
+            )
+        elif slug in seen_slugs:
+            prev_sec, prev_line = seen_slugs[slug]
+            issues.append(
+                f"spec/diagnostics.md:{lineno}: [diagnostics-registry] "
+                f"duplicate diagnostic slug '{slug}' (already in {prev_sec} at line {prev_line})"
+            )
+        else:
+            seen_slugs[slug] = (in_section, lineno)
+        valid_layers = valid_by_section[in_section]
+        if layer not in valid_layers:
+            expected = " or ".join(sorted(valid_layers))
+            issues.append(
+                f"spec/diagnostics.md:{lineno}: [diagnostics-registry] "
+                f"invalid layer '{layer}' for '{slug}' (expected {expected})"
+            )
+    return issues
+
+
+def parse_registry_layers(diagnostics_text: str, section_heading: str) -> Dict[str, str]:
+    """Parse | `slug` | layer | ... | rows under a given ## section heading."""
+    layers: Dict[str, str] = {}
     in_section = False
     for _, line, in_fence, _ in _iter_lines_with_fence_state(diagnostics_text):
         if in_fence:
             continue
         stripped = line.strip()
         if stripped.startswith("## "):
-            in_section = stripped == "## Error Registry"
+            in_section = stripped == section_heading
             continue
         if not in_section:
             continue
-        match = REGISTRY_CODE_RE.match(stripped)
-        if match:
-            codes.add(match.group(1))
-    return codes
+        match = REGISTRY_ROW_RE.match(stripped)
+        if match and DIAG_SLUG_FULL_RE.match(match.group(1)):
+            layers[match.group(1)] = match.group(2)
+    return layers
+
+
+def parse_registry_slugs(diagnostics_text: str, section_heading: str) -> Set[str]:
+    """Parse registered kebab-case slugs under a given ## section heading."""
+    return set(parse_registry_layers(diagnostics_text, section_heading).keys())
+
+
+def parse_registered_error_codes(diagnostics_text: str) -> Set[str]:
+    """Parse registered error slugs under ## Error Registry."""
+    return parse_registry_slugs(diagnostics_text, "## Error Registry")
+
+
+def parse_registered_trap_codes(diagnostics_text: str) -> Set[str]:
+    """Parse registered trap slugs under ## Trap Registry."""
+    return parse_registry_slugs(diagnostics_text, "## Trap Registry")
 
 
 def check_no_amendment_filenames(paths: Iterable[str]) -> List[str]:
@@ -390,9 +458,10 @@ def check_rule_ids(files_by_rel: Dict[str, str]) -> List[str]:
 
 
 def check_error_codes(files_by_rel: Dict[str, str]) -> List[str]:
-    """Ensure concrete E0xxx codes cited in spec/, guide/, skills/ are registered."""
+    """Ensure concrete error[slug] and trap[slug] citations in spec/, guide/, skills/ are registered."""
     diagnostics_text = files_by_rel.get("spec/diagnostics.md", "")
-    registered = parse_registered_error_codes(diagnostics_text)
+    registered_errors = parse_registered_error_codes(diagnostics_text)
+    registered_traps = parse_registered_trap_codes(diagnostics_text)
     issues: List[str] = []
 
     for rel in sorted(files_by_rel):
@@ -401,13 +470,33 @@ def check_error_codes(files_by_rel: Dict[str, str]) -> List[str]:
         for lineno, line, in_fence, _ in _iter_lines_with_fence_state(files_by_rel[rel]):
             if in_fence:
                 continue
-            cleaned = ERROR_RANGE_RE.sub("", line)
-            for match in ERROR_CODE_RE.finditer(cleaned):
-                code = match.group(1)
-                if code not in registered:
+            for match in ERROR_CITE_RAW_RE.finditer(line):
+                raw = match.group(1)
+                if raw.startswith("<") and raw.endswith(">"):
+                    continue
+                if not DIAG_SLUG_FULL_RE.match(raw):
                     issues.append(
-                        f"{rel}:{lineno}: [error-code] unregistered code '{code}' "
-                        f"(add to spec/diagnostics.md)"
+                        f"{rel}:{lineno}: [error-code] malformed error slug '{raw}' "
+                        "(expected kebab-case slug with at least one hyphen)"
+                    )
+                elif raw not in registered_errors:
+                    issues.append(
+                        f"{rel}:{lineno}: [error-code] unregistered error slug '{raw}' "
+                        "(add to spec/diagnostics.md ## Error Registry)"
+                    )
+            for match in TRAP_CITE_RAW_RE.finditer(line):
+                raw = match.group(1)
+                if raw.startswith("<") and raw.endswith(">"):
+                    continue
+                if not DIAG_SLUG_FULL_RE.match(raw):
+                    issues.append(
+                        f"{rel}:{lineno}: [error-code] malformed trap slug '{raw}' "
+                        "(expected kebab-case slug with at least one hyphen)"
+                    )
+                elif raw not in registered_traps:
+                    issues.append(
+                        f"{rel}:{lineno}: [error-code] unregistered trap slug '{raw}' "
+                        "(add to spec/diagnostics.md ## Trap Registry)"
                     )
     return issues
 
@@ -436,11 +525,15 @@ def check_unclosed_fences(rel: str, text: str) -> List[str]:
 
 
 def check_castle_fences(
-    rel: str, text: str, registered_codes: Set[str]
+    rel: str,
+    text: str,
+    registered_errors: Set[str],
+    registered_traps: Optional[Set[str]] = None,
 ) -> List[str]:
     """Require explicit castle:* fence tags in spec/, guide/, and skills/."""
     if not _is_scoped_md(rel):
         return []
+    traps = registered_traps if registered_traps is not None else set()
     issues: List[str] = []
     for lineno, _, _, open_info in _iter_lines_with_fence_state(text):
         if open_info is None:
@@ -453,13 +546,18 @@ def check_castle_fences(
             issues.append(
                 f"{rel}:{lineno}: [fence] untagged or invalid Castle fence '{info}'; "
                 "use castle:valid, castle:parse-only, castle:grammar, castle:pseudo, "
-                "or castle:error(E0xxx)"
+                "castle:error(<slug>), or castle:trap(<slug>)"
             )
             continue
-        code = match.group(1)
-        if code and code not in registered_codes:
+        kind = match.group("kind")
+        slug = match.group("slug")
+        if kind == "error" and slug not in registered_errors:
             issues.append(
-                f"{rel}:{lineno}: [error-code] unregistered code '{code}' in fence '{info}'"
+                f"{rel}:{lineno}: [error-code] unregistered error slug '{slug}' in fence '{info}'"
+            )
+        elif kind == "trap" and slug not in traps:
+            issues.append(
+                f"{rel}:{lineno}: [error-code] unregistered trap slug '{slug}' in fence '{info}'"
             )
     return issues
 
@@ -542,9 +640,9 @@ def run_checks(root: Path) -> List[str]:
             files_by_rel[rel] = (root / rel).read_text(encoding="utf-8")
 
     banned = parse_banned_synonyms(files_by_rel.get("spec/glossary.md", ""))
-    registered_codes = parse_registered_error_codes(
-        files_by_rel.get("spec/diagnostics.md", "")
-    )
+    diagnostics_text = files_by_rel.get("spec/diagnostics.md", "")
+    registered_errors = parse_registered_error_codes(diagnostics_text)
+    registered_traps = parse_registered_trap_codes(diagnostics_text)
 
     issues: List[str] = []
     issues.extend(check_no_amendment_filenames(paths))
@@ -556,9 +654,12 @@ def run_checks(root: Path) -> List[str]:
         issues.extend(check_spec_vendor_neutrality(rel, text))
         issues.extend(check_glossary_synonyms(rel, text, banned))
         issues.extend(check_unclosed_fences(rel, text))
-        issues.extend(check_castle_fences(rel, text, registered_codes))
+        issues.extend(
+            check_castle_fences(rel, text, registered_errors, registered_traps)
+        )
         issues.extend(check_markdown_links(rel, text, root))
     issues.extend(check_rule_ids(files_by_rel))
+    issues.extend(check_diagnostics_registry(files_by_rel))
     issues.extend(check_error_codes(files_by_rel))
     return sorted(issues)
 

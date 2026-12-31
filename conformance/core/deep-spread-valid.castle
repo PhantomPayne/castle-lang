@@ -1,0 +1,49 @@
+// @scenario Deep-path spread groups sibling updates and preserves untouched fields
+// @rule [types.spread.2]
+// @stage run
+// @expect pass
+// @why Nested immutable record updates stay concise without clobbering sibling updates.
+
+record PoolConfig {
+  size: Int,
+  max: Int,
+  timeout_ms: Int,
+}
+
+record DbConfig {
+  host: String,
+  pool: PoolConfig,
+}
+
+record Config {
+  env: String,
+  db: DbConfig,
+}
+
+pure fn tune(cfg: Config): Config {
+  Config {
+    ...cfg,
+    db.pool.size: 20,
+    db.pool.max: 40,
+  }
+}
+
+fn scenario(): Bool {
+  let base = Config {
+    env: "dev",
+    db: DbConfig {
+      host: "localhost",
+      pool: PoolConfig {
+        size: 4,
+        max: 8,
+        timeout_ms: 1000,
+      },
+    },
+  }
+  let updated = tune(base)
+  updated.env == "dev"
+    && updated.db.host == "localhost"
+    && updated.db.pool.size == 20
+    && updated.db.pool.max == 40
+    && updated.db.pool.timeout_ms == 1000
+}

@@ -26,19 +26,22 @@ drawbridge impl castle:cli@1.0 {
 }
 
 pure fn valid_email(e: Email): Bool { ... }
-fn send_receipt(to: Email & valid_email) uses Mail { ... }
+fn send_receipt(to: Email & valid_email): Void uses Mail { ... }
 
-fn checkout(raw: Email) raises CheckoutError {
+fn checkout(raw: Email): Void raises CheckoutError {
   guard valid_email(raw) else { raise CheckoutError.InvalidEmail }
   send_receipt(raw) // raw carries Email & valid_email; no `uses Mail` churn here
 }
 
-fn capture(self: Order): Order
+fn capture(order: Order): Order
   uses PaymentService raises PaymentError
-  given .payment is .Authorized becomes .Captured
+  given order.payment is .Authorized becomes .Captured
 {
-  let payment_id = PaymentService.capture(self.payment.auth_id, self.total)
-  Order { ...self, payment: .Captured(payment_id) }
+  let payment_id = PaymentService.capture(
+    auth_id: order.payment.auth_id,
+    amount: order.total,
+  )
+  Order { ...order, payment: .Captured(payment_id) }
 }
 ```
 
@@ -63,10 +66,10 @@ fresh per-invocation semantics, five bets, and tiebreakers.
 
 | Directory | Purpose |
 |---|---|
-| [`spec/`](spec/00-charter.md) | Normative charter, [threat model](spec/THREAT_MODEL.md), and [language ADRs](spec/adrs/README.md) |
+| [`spec/`](spec/00-charter.md) | Normative charter, core language spec, glossary, diagnostics, threat model, and language ADRs |
 | `design/` | Compiler, runtime, and host architecture docs (`design/hosts/`) *(arriving via PR)* |
 | [`handbook/`](handbook/writing.md) | Writing rubric, ADR template, threat-modeling process, and [process ADRs](handbook/adrs/README.md) |
-| [`conformance/`](conformance/CONFORMANCE.md) | Generated conformance matrix and scenario suites |
+| `conformance/` | BDD conformance scenario suites |
 | `site/` | Documentation site and landing page *(arriving via PR)* |
 | `scripts/` | Verification gates (`check.sh`, `doclint.py`, `docstatus.py`, `ratchet.py`, `conformance_matrix.py`) |
 

@@ -25,8 +25,6 @@ Name files `NNNN-short-kebab-title.md` (zero-padded 4-digit sequence). Copy
 [`../../handbook/adr-template.md`](../../handbook/adr-template.md) and compact
 accepted changes cleanly into `spec/`.
 
-## Index
-
-- [`0001-fresh-one-shot-invocation-semantics.md`](0001-fresh-one-shot-invocation-semantics.md) (`accepted-compacted`)
-- [`0002-named-functions-no-lambdas.md`](0002-named-functions-no-lambdas.md) (`accepted-compacted`)
-- [`0003-wasm-wit-components-only.md`](0003-wasm-wit-components-only.md) (`accepted-compacted`)
+Read ADRs when you need the rationale ("why") and rejected alternatives behind
+a settled `spec/` rule. Current normative behavior always lives in `spec/`
+itself, so this folder omits a duplicate file list.

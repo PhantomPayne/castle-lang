@@ -1,0 +1,13 @@
+// @scenario Explicit Decimal.from_int multiplies Decimal price by Int quantity
+// @rule [values.primitives.1]
+// @stage run
+// @expect pass
+// @why Explicit conversions keep mixed-numeric operations visible without implicit coercion.
+
+pure fn line_total(price: Decimal, quantity: Int): Decimal {
+  price * Decimal.from_int(quantity)
+}
+
+fn scenario(): Bool {
+  line_total(price: 19.99, quantity: 2) == 39.98
+}

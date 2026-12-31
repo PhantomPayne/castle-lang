@@ -121,7 +121,8 @@ like Lean and Coq are too heavy for everyday apps, while untyped discipline
 and castable brand types rot during refactors. Castle takes the middle ground:
 validate data once where it enters, let the type remember what passed, make
 allowed state transitions explicit and checked at compile time, and forbid
-catch-all branches that swallow new error or closed-variant cases.
+catch-all branches in `match` and error-handling (`catch`) that swallow new
+error or closed-variant cases.
 
 ### Open tables for everything in your code
 
@@ -188,8 +189,8 @@ scoped, and testable:
   termination never rewinds external effects; retries, transactions, and
   persistence are explicit.
 - **No `null` and no catch-all error swallowing.** Missing values are
-  explicit, and catch-all branches cannot silently hide newly added error or
-  closed-variant cases.
+  explicit, and catch-all branches in `match` and error-handling (`catch`)
+  cannot silently hide newly added error or closed-variant cases.
 
 ## How We Decide (Doctrine)
 

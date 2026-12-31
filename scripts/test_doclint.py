@@ -81,32 +81,77 @@ class DoclintTests(unittest.TestCase):
         self.assertTrue(any("duplicate" in i for i in issues))
         self.assertTrue(any("alpha.two.9" in i for i in issues))
 
-    def test_error_codes_and_ranges(self) -> None:
+    def test_error_and_trap_slugs(self) -> None:
         files = {
             "spec/diagnostics.md": (
-                "Ranges `E0001`–`E0099` are ok.\n"
                 "## Error Registry\n"
-                "| Code | Layer | Summary | Spec Rule |\n"
+                "| Slug | Layer | Summary | Spec Rule |\n"
                 "|---|---|---|---|\n"
-                "| `E0201` | types | mismatch | [a.b.1] |\n"
+                "| `type-mismatch` | check | mismatch | [a.b.1] |\n"
+                "\n"
+                "## Trap Registry\n"
+                "| Slug | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `integer-overflow` | run | overflow | [a.b.1] |\n"
             ),
-            "guide/errors.md": "Known E0201 and unknown `E0999`.\n",
+            "guide/errors.md": (
+                "Known error[type-mismatch] and `error[type-mismatch]`, "
+                "unknown `error[missing-slug]`, "
+                "malformed error[mismatch], "
+                "known trap[integer-overflow], "
+                "and unknown trap[bad-trap], "
+                "and malformed trap[overflow].\n"
+                "Unrelated hyphenated-words are ignored.\n"
+            ),
         }
         issues = doclint.check_error_codes(files)
-        self.assertEqual(len(issues), 1)
-        self.assertIn("E0999", issues[0])
+        self.assertEqual(len(issues), 4)
+        self.assertTrue(any("missing-slug" in i for i in issues))
+        self.assertTrue(any("malformed error slug 'mismatch'" in i for i in issues))
+        self.assertTrue(any("bad-trap" in i for i in issues))
+        self.assertTrue(any("malformed trap slug 'overflow'" in i for i in issues))
+
+    def test_diagnostics_registry_validation(self) -> None:
+        files = {
+            "spec/diagnostics.md": (
+                "## Error Registry\n"
+                "| Slug | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `method-syntax-unsupported` | check | dup1 | [a.b.1] |\n"
+                "| `method-syntax-unsupported` | parse | dup2 | [a.b.1] |\n"
+                "| `bad` | check | single word | [a.b.1] |\n"
+                "| `bad-layer` | `check` | backticked | [a.b.1] |\n"
+                "| `typo-layer` | chek | typo | [a.b.1] |\n"
+                "\n"
+                "## Trap Registry\n"
+                "| Slug | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `bad-trap-layer` | check | wrong layer | [a.b.1] |\n"
+            ),
+        }
+        issues = doclint.check_diagnostics_registry(files)
+        self.assertTrue(any("duplicate diagnostic slug 'method-syntax-unsupported'" in i for i in issues))
+        self.assertTrue(any("malformed slug '`bad`'" in i for i in issues))
+        self.assertTrue(any("invalid layer '`check`' for 'bad-layer'" in i for i in issues))
+        self.assertTrue(any("invalid layer 'chek' for 'typo-layer'" in i for i in issues))
+        self.assertTrue(any("invalid layer 'check' for 'bad-trap-layer'" in i for i in issues))
 
     def test_castle_fences(self) -> None:
         text = (
             "```castle\nlet x = 1\n```\n"
             "```castle:valid\nlet y = 2\n```\n"
-            "```castle:error(E0201)\nlet z = 3\n```\n"
-            "```castle:error(E0999)\nlet w = 4\n```\n"
+            "```castle:error(type-mismatch)\nlet z = 3\n```\n"
+            "```castle:error(unknown-err)\nlet w = 4\n```\n"
+            "```castle:trap(integer-overflow)\nlet a = 5\n```\n"
+            "```castle:trap(unknown-trap)\nlet b = 6\n```\n"
         )
-        issues = doclint.check_castle_fences("spec/x.md", text, {"E0201"})
-        self.assertEqual(len(issues), 2)
+        issues = doclint.check_castle_fences(
+            "spec/x.md", text, {"type-mismatch"}, {"integer-overflow"}
+        )
+        self.assertEqual(len(issues), 3)
         self.assertTrue(any("untagged" in i for i in issues))
-        self.assertTrue(any("E0999" in i for i in issues))
+        self.assertTrue(any("unknown-err" in i for i in issues))
+        self.assertTrue(any("unknown-trap" in i for i in issues))
 
     def test_markdown_links(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -267,16 +312,16 @@ class DoclintTests(unittest.TestCase):
             (root / "spec" / "diagnostics.md").write_text(
                 "<!-- doc: kind=reference craft=co-focused certainty=settled -->\n"
                 "## Error Registry\n"
-                "| Code | Layer | Summary | Spec Rule |\n"
+                "| Slug | Layer | Summary | Spec Rule |\n"
                 "|---|---|---|---|\n"
-                "| `E0201` | types | ok | [alpha.one.1] |\n",
+                "| `type-mismatch` | check | ok | [alpha.one.1] |\n",
                 encoding="utf-8",
             )
             (root / "spec" / "drafts" / "bad.md").write_text(
                 "This document defines a robust struct TBD on wasmtime.\n"
                 "- **[alpha.one.1]** first.\n"
                 "- **[alpha.one.1]** dup.\n"
-                "See [alpha.missing.9], `E0999`, and [gone](nope.md).\n"
+                "See [alpha.missing.9], `error[missing-slug]`, and [gone](nope.md).\n"
                 "```castle\nlet x = 1\n```\n"
                 "```text\nunclosed\n",
                 encoding="utf-8",

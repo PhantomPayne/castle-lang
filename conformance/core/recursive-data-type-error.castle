@@ -1,0 +1,11 @@
+// @scenario Recursive data type declarations are rejected in core
+// @rule [types.data.1]
+// @stage check
+// @expect fail:recursive-data-type
+// @hint model tree structures with flat indexed collections in core
+// @why Forbidding recursion keeps structural equality, monomorphization, and WIT mapping finite.
+
+variant Node {
+  Leaf(value: Int),
+  Branch(children: List<Node>),
+}

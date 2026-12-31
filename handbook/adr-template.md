@@ -66,11 +66,14 @@ Falsifier (Specified | Executable | Verified):
 Before setting status to `accepted-compacted`:
 
 - [ ] Normative target docs (`spec/`, `design/`, or `handbook/`) rewritten cleanly in place (no amendment note, no leftover old text)
+- [ ] Consequences & Deletions only claims removing things that existed in this repo prior to this ADR (use "Avoids" / "Rules out" for rejected alternatives)
 - [ ] Applicable existing companion surfaces updated (`spec/glossary.md`, `spec/diagnostics.md`, `spec/grammar/` — mark N/A if unaffected or not yet created)
-- [ ] `uv run --no-sync python scripts/conformance_matrix.py write && ./scripts/check.sh` passed
+- [ ] `python3 scripts/conformance_matrix.py check && ./scripts/check.sh` passed
 
 ## Implementation Follow-Ups
 
-Informational — does not block `accepted-compacted`; tracked live in `conformance/CONFORMANCE.md`, `docstatus.py`, and threat-model falsifier evidence states:
+Informational — does not block `accepted-compacted`; tracked via
+`conformance_matrix.py write`, `docstatus.py`, and threat-model falsifier
+evidence states:
 
 - [ ] Executable BDD scenarios (`conformance/`), adversarial probes (`stories/`), `design/` docs, and compiler/host implementation as milestones land

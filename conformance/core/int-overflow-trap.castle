@@ -1,0 +1,11 @@
+// @scenario Signed 64-bit Int overflow traps at runtime
+// @rule [values.primitives.2]
+// @stage run
+// @expect trap:integer-overflow
+// @why Silent integer wraparound hides arithmetic bugs instead of failing loudly.
+
+fn scenario(): Bool {
+  let max = 9223372036854775807
+  let overflow = max + 1
+  overflow > 0
+}

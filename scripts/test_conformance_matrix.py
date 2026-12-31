@@ -20,9 +20,15 @@ def _seed_spec(root: Path) -> None:
     )
     (root / "spec" / "diagnostics.md").write_text(
         "## Error Registry\n"
-        "| Code | Layer | Summary | Spec Rule |\n"
+        "| Slug | Layer | Summary | Spec Rule |\n"
         "|---|---|---|---|\n"
-        "| `E0402` | errors | swallows closed row | [core.one.2] |\n",
+        "| `closed-domain-else` | check | swallows closed row | [core.one.2] |\n"
+        "| `method-syntax-unsupported` | parse | no methods | [core.one.1] |\n"
+        "\n"
+        "## Trap Registry\n"
+        "| Slug | Layer | Summary | Spec Rule |\n"
+        "|---|---|---|---|\n"
+        "| `integer-overflow` | run | signed 64-bit overflow | [core.one.3] |\n",
         encoding="utf-8",
     )
 
@@ -52,20 +58,43 @@ class ConformanceMatrixTests(unittest.TestCase):
                 "// @scenario Rejects swallowing a closed error row across modules\n"
                 "// @rule [core.one.1]\n"
                 "// @rule [core.one.2]\n"
-                "// @stage run\n"
-                "// @expect fail:E0402\n"
-                "// @hint raise e\n"
+                "// @stage check\n"
+                "// @expect fail:closed-domain-else\n"
+                "// @hint list every case\n"
                 "// @why Swallowing hides newly added cases.\n\n"
                 "drawbridge impl castle:test {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "trap.castle").write_text(
+                "// @scenario Integer overflow traps at runtime\n"
+                "// @rule [core.one.3]\n"
+                "// @stage run\n"
+                "// @expect trap:integer-overflow\n"
+                "// @why Silent wraparound hides bugs.\n\n"
+                "fn boom(): Int { 9223372036854775807 + 1 }\n",
                 encoding="utf-8",
             )
             rendered, issues = conformance_matrix.build_matrix(root)
             self.assertEqual(issues, [])
             self.assertIn("| Total rules | 3 |", rendered)
-            self.assertIn("| BDD scenarios | 2 |", rendered)
-            self.assertIn("| `core.one.1` | `spec/a.md` | `executed` |", rendered)
-            self.assertIn("| `core.one.2` | `spec/a.md` | `executed` |", rendered)
-            self.assertIn("| `core.one.3` | `spec/a.md` | `spec-only` |", rendered)
+            self.assertIn("| BDD scenarios | 3 |", rendered)
+            self.assertIn("| `executed` | 0 |", rendered)
+            self.assertIn("| `checked` | 0 |", rendered)
+            self.assertIn("| `parsed` | 0 |", rendered)
+            self.assertIn("| `authored` | 3 |", rendered)
+            self.assertIn("| `spec-only` | 0 |", rendered)
+            self.assertIn(
+                "| `core.one.1` | `spec/a.md` | `authored` | `conformance/multi/main.castle` (`check`), `conformance/t1.castle` (`parse`) |",
+                rendered,
+            )
+            self.assertIn(
+                "| `core.one.2` | `spec/a.md` | `authored` | `conformance/multi/main.castle` (`check`) |",
+                rendered,
+            )
+            self.assertIn(
+                "| `core.one.3` | `spec/a.md` | `authored` | `conformance/trap.castle` (`run`) |",
+                rendered,
+            )
 
     def test_strict_bdd_header_validation(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -74,16 +103,123 @@ class ConformanceMatrixTests(unittest.TestCase):
             (root / "conformance" / "bad.castle").write_text(
                 "// @rule [core.missing.9]\n"
                 "// @stage check\n"
-                "// @expect fail:E0999\n\n"
+                "// @expect fail:unknown-slug\n\n"
                 "drawbridge impl castle:test {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "bad_trap.castle").write_text(
+                "// @scenario Trap wrongly staged at check\n"
+                "// @rule [core.one.3]\n"
+                "// @stage check\n"
+                "// @expect trap:unknown-trap\n"
+                "// @why Traps only happen at run time.\n\n"
+                "fn boom(): Int { 1 }\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "partial_header.castle").write_text(
+                "// @stage check\n\n"
+                "fn orphan(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "wrong_layer.castle").write_text(
+                "// @scenario Parse diagnostic wrongly staged at check\n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect fail:method-syntax-unsupported\n"
+                "// @hint List.len(items)\n"
+                "// @why Stage must match registry layer.\n\n"
+                "fn x(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "bad_directive.castle").write_text(
+                "// @scenario Unknown and duplicate headers fail\n"
+                "// @rule [core.one.1]\n"
+                "// @rule [core.one.1]\n"
+                "// @bogus value\n"
+                "// @stage check\n"
+                "// @expect pass\n"
+                "// @why Directives must be valid and unique.\n\n"
+                "fn y(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "indented_directive.castle").write_text(
+                "  // @scenario Indented directive must not hide scenario\n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect pass\n"
+                "// @why Indented headers must fail loudly.\n\n"
+                "fn z(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "colon_directive.castle").write_text(
+                "// @scenario: Malformed colon directive\n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect=pass\n"
+                "// @why Punctuation typos must fail loudly.\n\n"
+                "fn w(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "empty_values.castle").write_text(
+                "// @scenario   \n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect fail:closed-domain-else\n"
+                "// @hint   \n"
+                "// @why   \n\n"
+                "fn e(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "header_only.castle").write_text(
+                "// @scenario Header only without code body\n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect pass\n"
+                "// @why Scenarios must contain Castle code.\n",
                 encoding="utf-8",
             )
             _, issues = conformance_matrix.build_matrix(root)
             self.assertTrue(any("missing @scenario" in i for i in issues))
             self.assertTrue(any("core.missing.9" in i for i in issues))
-            self.assertTrue(any("E0999" in i for i in issues))
+            self.assertTrue(any("unknown-slug" in i for i in issues))
             self.assertTrue(any("requires @hint" in i for i in issues))
             self.assertTrue(any("missing @why" in i for i in issues))
+            self.assertTrue(any("unknown-trap" in i for i in issues))
+            self.assertTrue(any("requires @stage run" in i for i in issues))
+            self.assertTrue(any("partial_header.castle: missing @scenario" in i for i in issues))
+            self.assertTrue(
+                any("disagrees with diagnostic 'method-syntax-unsupported' layer 'parse'" in i for i in issues)
+            )
+            self.assertTrue(any("duplicate @rule '[core.one.1]'" in i for i in issues))
+            self.assertTrue(any("unknown directive '@bogus'" in i for i in issues))
+            self.assertTrue(any("indented_directive.castle: directive line must not be indented" in i for i in issues))
+            self.assertTrue(any("colon_directive.castle: malformed directive" in i for i in issues))
+            self.assertTrue(any("empty_values.castle: malformed or empty @scenario" in i for i in issues))
+            self.assertTrue(any("empty_values.castle: malformed or empty @hint" in i for i in issues))
+            self.assertTrue(any("empty_values.castle: malformed or empty @why" in i for i in issues))
+            self.assertTrue(any("header_only.castle: scenario has no Castle code body" in i for i in issues))
+
+    def test_empty_or_missing_registry_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "spec").mkdir()
+            (root / "conformance").mkdir()
+            (root / "spec" / "a.md").write_text(
+                "- **[core.one.1]** first.\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "t.castle").write_text(
+                "// @scenario Missing registry must fail\n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect fail:some-error\n"
+                "// @hint fix it\n"
+                "// @why Empty registries must not pass silently.\n\n"
+                "fn x(): Void {}\n",
+                encoding="utf-8",
+            )
+            _, issues = conformance_matrix.build_matrix(root)
+            self.assertTrue(any("some-error" in i for i in issues))
 
     def test_fenced_rule_ids_ignored(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -91,6 +227,8 @@ class ConformanceMatrixTests(unittest.TestCase):
             (root / "spec").mkdir()
             (root / "spec" / "a.md").write_text(
                 "- **[real.rule.1]** real.\n"
+                "```inline``` does not open a fence.\n"
+                "- **[real.rule.2]** also real.\n"
                 "```markdown\n"
                 "- **[fake.rule.1]** fake.\n"
                 "```\n",
@@ -102,7 +240,7 @@ class ConformanceMatrixTests(unittest.TestCase):
                 encoding="utf-8",
             )
             rules = conformance_matrix.discover_rules(root)
-            self.assertEqual([r.rule_id for r in rules], ["real.rule.1"])
+            self.assertEqual([r.rule_id for r in rules], ["real.rule.1", "real.rule.2"])
 
 
 if __name__ == "__main__":

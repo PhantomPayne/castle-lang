@@ -2,8 +2,8 @@
 """Generate and verify conformance/CONFORMANCE.md from spec/ and conformance/.
 
 Usage:
-    python3 scripts/conformance_matrix.py write    regenerate conformance/CONFORMANCE.md
-    python3 scripts/conformance_matrix.py check    validate scenarios, citations, and freshness
+    python3 scripts/conformance_matrix.py write    generate conformance/CONFORMANCE.md
+    python3 scripts/conformance_matrix.py check    validate scenarios, citations, and layer alignment
 """
 
 from __future__ import annotations
@@ -23,31 +23,22 @@ import doclint  # noqa: E402
 ROOT = SCRIPT_DIR.parent
 MATRIX_PATH = ROOT / "conformance" / "CONFORMANCE.md"
 
-RULE_DEF_RE = re.compile(r"\*\*\[([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[0-9]+)\]\*\*")
-FENCE_RE = re.compile(r"^(`{3,})(.*)$")
+RULE_DEF_RE = doclint.RULE_DEF_RE
 
-HEADER_SCENARIO_RE = re.compile(r"^//\s*@scenario\s+(.+?)\s*$")
+HEADER_ANY_AT_RE = re.compile(r"^//\s*@")
+HEADER_DIRECTIVE_RE = re.compile(r"^//\s*@([a-zA-Z0-9_-]+)(?:\s+(.*?))?\s*$")
 HEADER_RULE_RE = re.compile(
     r"^//\s*@rule\s+\[([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[0-9]+)\]\s*$"
 )
 HEADER_STAGE_RE = re.compile(r"^//\s*@stage\s+(\S+)\s*$")
 HEADER_EXPECT_RE = re.compile(r"^//\s*@expect\s+(\S+)\s*$")
-HEADER_HINT_RE = re.compile(r"^//\s*@hint\s+(.+?)\s*$")
-HEADER_WHY_RE = re.compile(r"^//\s*@why\s+(.+?)\s*$")
-EXPECT_FAIL_RE = re.compile(r"^fail:(E0\d{3})$")
+DIAG_SLUG_INNER = doclint.DIAG_SLUG_INNER
+EXPECT_FAIL_RE = re.compile(rf"^fail:({DIAG_SLUG_INNER})$")
+EXPECT_TRAP_RE = re.compile(rf"^trap:({DIAG_SLUG_INNER})$")
 
 VALID_STAGES = {"parse", "check", "run"}
-STAGE_RANK = {
-    "spec-only": 0,
-    "parsed": 1,
-    "checked": 2,
-    "executed": 3,
-}
-STAGE_TO_STATUS = {
-    "parse": "parsed",
-    "check": "checked",
-    "run": "executed",
-}
+VALID_ERROR_LAYERS = {"parse", "check"}
+VALID_TRAP_LAYERS = {"run"}
 
 
 @dataclass(frozen=True)
@@ -65,6 +56,7 @@ class ConformanceCase:
     expect: str
     hint: str
     why: str
+    header_issues: Tuple[str, ...] = ()
 
 
 def discover_rules(root: Path) -> List[RuleDef]:
@@ -78,20 +70,12 @@ def discover_rules(root: Path) -> List[RuleDef]:
         rel = path.relative_to(root).as_posix()
         if rel.startswith("spec/adrs/"):
             continue
-        fence_ticks = 0
-        for line in path.read_text(encoding="utf-8").splitlines():
-            m_fence = FENCE_RE.match(line.lstrip())
-            if m_fence:
-                ticks, info = m_fence.group(1), m_fence.group(2).strip()
-                if fence_ticks == 0:
-                    fence_ticks = len(ticks)
-                    continue
-                if len(ticks) >= fence_ticks and info == "":
-                    fence_ticks = 0
-                    continue
-            if fence_ticks > 0:
+        text = path.read_text(encoding="utf-8")
+        for _, line, in_fence, _ in doclint._iter_lines_with_fence_state(text):
+            if in_fence:
                 continue
-            for match in RULE_DEF_RE.finditer(line):
+            prose = doclint._strip_inline_code(line)
+            for match in RULE_DEF_RE.finditer(prose):
                 rules.append(RuleDef(rule_id=match.group(1), spec_file=rel))
     return sorted(rules, key=lambda r: (r.spec_file, r.rule_id))
 
@@ -105,47 +89,108 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
         if path.is_symlink():
             continue
         rel = path.relative_to(root).as_posix()
-        if rel.startswith("spec/adrs/"):
-            continue
         scenario = ""
         rule_ids: List[str] = []
         stage = ""
         expect = ""
         hint = ""
         why = ""
+        header_issues: List[str] = []
+        saw_directive = False
+        has_code = False
+        in_header = True
         for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.startswith("//"):
-                if line.strip():
-                    break
+            stripped = line.lstrip()
+            if not stripped:
                 continue
-            m = HEADER_SCENARIO_RE.match(line)
-            if m:
-                scenario = m.group(1)
+            if stripped.startswith("//"):
+                if not in_header:
+                    continue
+                if not HEADER_ANY_AT_RE.match(stripped):
+                    continue
+                saw_directive = True
+                if line != stripped:
+                    header_issues.append(
+                        f"{rel}: directive line must not be indented '{line}'"
+                    )
+                m_dir = HEADER_DIRECTIVE_RE.match(stripped)
+                if not m_dir:
+                    header_issues.append(
+                        f"{rel}: malformed directive '{stripped}'"
+                    )
+                    continue
+                directive = m_dir.group(1)
+                value = (m_dir.group(2) or "").strip()
+                if directive == "scenario":
+                    if not value:
+                        header_issues.append(
+                            f"{rel}: malformed or empty @scenario header '{stripped}'"
+                        )
+                    elif scenario:
+                        header_issues.append(f"{rel}: duplicate @scenario header")
+                    else:
+                        scenario = value
+                elif directive == "rule":
+                    m = HEADER_RULE_RE.match(stripped)
+                    if not m:
+                        header_issues.append(
+                            f"{rel}: malformed @rule header '{stripped}'"
+                        )
+                    else:
+                        rid = m.group(1)
+                        if rid in rule_ids:
+                            header_issues.append(f"{rel}: duplicate @rule '[{rid}]'")
+                        else:
+                            rule_ids.append(rid)
+                elif directive == "stage":
+                    m = HEADER_STAGE_RE.match(stripped)
+                    if not m:
+                        header_issues.append(
+                            f"{rel}: malformed @stage header '{stripped}'"
+                        )
+                    elif stage:
+                        header_issues.append(f"{rel}: duplicate @stage header")
+                    else:
+                        stage = m.group(1)
+                elif directive == "expect":
+                    m = HEADER_EXPECT_RE.match(stripped)
+                    if not m:
+                        header_issues.append(
+                            f"{rel}: malformed @expect header '{stripped}'"
+                        )
+                    elif expect:
+                        header_issues.append(f"{rel}: duplicate @expect header")
+                    else:
+                        expect = m.group(1)
+                elif directive == "hint":
+                    if not value:
+                        header_issues.append(
+                            f"{rel}: malformed or empty @hint header '{stripped}'"
+                        )
+                    elif hint:
+                        header_issues.append(f"{rel}: duplicate @hint header")
+                    else:
+                        hint = value
+                elif directive == "why":
+                    if not value:
+                        header_issues.append(
+                            f"{rel}: malformed or empty @why header '{stripped}'"
+                        )
+                    elif why:
+                        header_issues.append(f"{rel}: duplicate @why header")
+                    else:
+                        why = value
+                else:
+                    header_issues.append(f"{rel}: unknown directive '@{directive}'")
                 continue
-            m = HEADER_RULE_RE.match(line)
-            if m:
-                rule_ids.append(m.group(1))
-                continue
-            m = HEADER_STAGE_RE.match(line)
-            if m:
-                stage = m.group(1)
-                continue
-            m = HEADER_EXPECT_RE.match(line)
-            if m:
-                expect = m.group(1)
-                continue
-            m = HEADER_HINT_RE.match(line)
-            if m:
-                hint = m.group(1)
-                continue
-            m = HEADER_WHY_RE.match(line)
-            if m:
-                why = m.group(1)
-                continue
+            in_header = False
+            has_code = True
         # Companion helper modules inside multi-file scenario folders carry no
-        # @scenario/@rule headers and are skipped cleanly.
-        if not scenario and not rule_ids:
+        # @-directives and are skipped cleanly.
+        if not saw_directive:
             continue
+        if not has_code:
+            header_issues.append(f"{rel}: scenario has no Castle code body")
         cases.append(
             ConformanceCase(
                 rel_path=rel,
@@ -155,24 +200,30 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                 expect=expect,
                 hint=hint,
                 why=why,
+                header_issues=tuple(header_issues),
             )
         )
     return cases
 
 
-def _registered_error_codes(root: Path) -> Set[str]:
+def _registered_diag_layers(root: Path) -> Tuple[Dict[str, str], Dict[str, str]]:
     diag_path = root / "spec" / "diagnostics.md"
     if not diag_path.is_file():
-        return set()
-    return doclint.parse_registered_error_codes(diag_path.read_text(encoding="utf-8"))
+        return {}, {}
+    text = diag_path.read_text(encoding="utf-8")
+    return (
+        doclint.parse_registry_layers(text, "## Error Registry"),
+        doclint.parse_registry_layers(text, "## Trap Registry"),
+    )
 
 
 def validate_case(
     case: ConformanceCase,
     rule_ids: Set[str],
-    registered_codes: Set[str],
+    error_layers: Dict[str, str],
+    trap_layers: Dict[str, str],
 ) -> List[str]:
-    issues: List[str] = []
+    issues: List[str] = list(case.header_issues)
     if not case.scenario:
         issues.append(f"{case.rel_path}: missing @scenario header")
     if not case.rules:
@@ -188,22 +239,49 @@ def validate_case(
         )
     if case.expect == "pass":
         pass
-    else:
-        m_fail = EXPECT_FAIL_RE.match(case.expect)
-        if not m_fail:
+    elif m_fail := EXPECT_FAIL_RE.match(case.expect):
+        slug = m_fail.group(1)
+        if slug not in error_layers:
             issues.append(
-                f"{case.rel_path}: invalid or missing @expect '{case.expect}' (expected pass or fail:E0xxx)"
+                f"{case.rel_path}: unregistered @expect error slug '{slug}' "
+                "(add to spec/diagnostics.md ## Error Registry)"
             )
         else:
-            code = m_fail.group(1)
-            if registered_codes and code not in registered_codes:
+            layer = error_layers[slug]
+            if layer not in VALID_ERROR_LAYERS:
                 issues.append(
-                    f"{case.rel_path}: unregistered @expect error code '{code}' (add to spec/diagnostics.md)"
+                    f"{case.rel_path}: diagnostic '{slug}' has invalid registry layer '{layer}' (expected parse or check)"
                 )
-            if not case.hint:
+            elif case.stage in VALID_STAGES and case.stage != layer:
                 issues.append(
-                    f"{case.rel_path}: negative scenario ({case.expect}) requires @hint"
+                    f"{case.rel_path}: @stage '{case.stage}' disagrees with diagnostic '{slug}' layer '{layer}'"
                 )
+        if not case.hint:
+            issues.append(
+                f"{case.rel_path}: negative scenario ({case.expect}) requires @hint"
+            )
+    elif m_trap := EXPECT_TRAP_RE.match(case.expect):
+        slug = m_trap.group(1)
+        if slug not in trap_layers:
+            issues.append(
+                f"{case.rel_path}: unregistered @expect trap slug '{slug}' "
+                "(add to spec/diagnostics.md ## Trap Registry)"
+            )
+        else:
+            layer = trap_layers[slug]
+            if layer not in VALID_TRAP_LAYERS:
+                issues.append(
+                    f"{case.rel_path}: trap '{slug}' has invalid registry layer '{layer}' (expected run)"
+                )
+        if case.stage in VALID_STAGES and case.stage != "run":
+            issues.append(
+                f"{case.rel_path}: trap scenario ({case.expect}) requires @stage run"
+            )
+    else:
+        issues.append(
+            f"{case.rel_path}: invalid or missing @expect '{case.expect}' "
+            "(expected pass, fail:<slug>, or trap:<slug>)"
+        )
     if not case.why:
         issues.append(f"{case.rel_path}: missing @why header")
     return issues
@@ -213,28 +291,45 @@ def build_matrix(root: Path) -> Tuple[str, List[str]]:
     rules = discover_rules(root)
     cases = discover_cases(root)
     rule_ids = {r.rule_id for r in rules}
-    registered_codes = _registered_error_codes(root)
+    error_layers, trap_layers = _registered_diag_layers(root)
     issues: List[str] = []
+    for slug, layer in sorted(error_layers.items()):
+        if layer not in VALID_ERROR_LAYERS:
+            issues.append(
+                f"spec/diagnostics.md: error '{slug}' has invalid layer '{layer}' (expected parse or check)"
+            )
+    for slug, layer in sorted(trap_layers.items()):
+        if layer not in VALID_TRAP_LAYERS:
+            issues.append(
+                f"spec/diagnostics.md: trap '{slug}' has invalid layer '{layer}' (expected run)"
+            )
 
     by_rule: Dict[str, List[ConformanceCase]] = {r.rule_id: [] for r in rules}
     for case in cases:
-        issues.extend(validate_case(case, rule_ids, registered_codes))
+        issues.extend(
+            validate_case(case, rule_ids, error_layers, trap_layers)
+        )
         for rid in case.rules:
             if rid in by_rule:
                 by_rule[rid].append(case)
 
-    counts = {"executed": 0, "checked": 0, "parsed": 0, "spec-only": 0}
+    counts = {
+        "executed": 0,
+        "checked": 0,
+        "parsed": 0,
+        "authored": 0,
+        "spec-only": 0,
+    }
     rows: List[str] = []
     for rule in rules:
         linked = by_rule[rule.rule_id]
-        status = "spec-only"
-        for case in linked:
-            if case.stage in STAGE_TO_STATUS:
-                candidate = STAGE_TO_STATUS[case.stage]
-                if STAGE_RANK[candidate] > STAGE_RANK[status]:
-                    status = candidate
+        status = "authored" if linked else "spec-only"
         counts[status] += 1
-        tests_str = ", ".join(f"`{c.rel_path}`" for c in linked) if linked else "—"
+        tests_str = (
+            ", ".join(f"`{c.rel_path}` (`{c.stage}`)" for c in linked)
+            if linked
+            else "—"
+        )
         rows.append(
             f"| `{rule.rule_id}` | `{rule.spec_file}` | `{status}` | {tests_str} |"
         )
@@ -253,6 +348,7 @@ def build_matrix(root: Path) -> Tuple[str, List[str]]:
         f"| `executed` | {counts['executed']} |",
         f"| `checked` | {counts['checked']} |",
         f"| `parsed` | {counts['parsed']} |",
+        f"| `authored` | {counts['authored']} |",
         f"| `spec-only` | {counts['spec-only']} |",
         "",
         "## Rules",
@@ -279,19 +375,6 @@ def main(argv: List[str]) -> int:
         print(f"conformance_matrix: wrote {MATRIX_PATH.relative_to(ROOT).as_posix()}")
         return 0
 
-    if not MATRIX_PATH.is_file():
-        print(
-            "conformance/CONFORMANCE.md is missing; run: python3 scripts/conformance_matrix.py write",
-            file=sys.stderr,
-        )
-        return 1
-    existing = MATRIX_PATH.read_text(encoding="utf-8")
-    if existing != rendered:
-        print(
-            "conformance/CONFORMANCE.md is stale; run: python3 scripts/conformance_matrix.py write",
-            file=sys.stderr,
-        )
-        return 1
     print("conformance_matrix: OK")
     return 0
 

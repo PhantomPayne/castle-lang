@@ -1,0 +1,10 @@
+// @scenario Non-finite Float operation traps at runtime
+// @rule [values.primitives.4]
+// @stage run
+// @expect trap:non-finite-float
+// @why NaN and Infinity break universal equality and replay determinism.
+
+fn scenario(): Bool {
+  let x = 0.0f / 0.0f
+  x == x
+}

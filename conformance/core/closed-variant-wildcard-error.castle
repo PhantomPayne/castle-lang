@@ -1,0 +1,19 @@
+// @scenario Wildcard arm in match over a closed variant is rejected
+// @rule [fn.match.1]
+// @stage check
+// @expect fail:closed-domain-else
+// @hint list every Payment case explicitly
+// @why A wildcard arm swallows newly added variant cases just like else.
+
+variant Payment {
+  Pending,
+  Authorized,
+  Captured,
+}
+
+fn label(payment: Payment): String {
+  match payment {
+    .Pending => "pending"
+    _ => "other"
+  }
+}
