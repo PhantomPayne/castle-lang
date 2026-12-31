@@ -98,18 +98,22 @@ class DoclintTests(unittest.TestCase):
                 "Known error[type-mismatch] and `error[type-mismatch]`, "
                 "unknown `error[missing-slug]`, "
                 "malformed error[mismatch], "
+                "empty error[], "
                 "known trap[integer-overflow], "
                 "and unknown trap[bad-trap], "
-                "and malformed trap[overflow].\n"
+                "and malformed trap[overflow], "
+                "and empty trap[].\n"
                 "Unrelated hyphenated-words are ignored.\n"
             ),
         }
         issues = doclint.check_error_codes(files)
-        self.assertEqual(len(issues), 4)
+        self.assertEqual(len(issues), 6)
         self.assertTrue(any("missing-slug" in i for i in issues))
         self.assertTrue(any("malformed error slug 'mismatch'" in i for i in issues))
+        self.assertTrue(any("malformed error slug ''" in i for i in issues))
         self.assertTrue(any("bad-trap" in i for i in issues))
         self.assertTrue(any("malformed trap slug 'overflow'" in i for i in issues))
+        self.assertTrue(any("malformed trap slug ''" in i for i in issues))
 
     def test_diagnostics_registry_validation(self) -> None:
         files = {
@@ -122,6 +126,8 @@ class DoclintTests(unittest.TestCase):
                 "| `bad` | check | single word | [a.b.1] |\n"
                 "| `bad-layer` | `check` | backticked | [a.b.1] |\n"
                 "| `typo-layer` | chek | typo | [a.b.1] |\n"
+                "| `only-slug` |\n"
+                "| some-error | check | unquoted | [a.b.1] |\n"
                 "\n"
                 "## Trap Registry\n"
                 "| Slug | Layer | Summary | Spec Rule |\n"
@@ -134,6 +140,8 @@ class DoclintTests(unittest.TestCase):
         self.assertTrue(any("malformed slug '`bad`'" in i for i in issues))
         self.assertTrue(any("invalid layer '`check`' for 'bad-layer'" in i for i in issues))
         self.assertTrue(any("invalid layer 'chek' for 'typo-layer'" in i for i in issues))
+        self.assertTrue(any("missing layer column" in i for i in issues))
+        self.assertTrue(any("must be wrapped in backticks" in i and "some-error" in i for i in issues))
         self.assertTrue(any("invalid layer 'check' for 'bad-trap-layer'" in i for i in issues))
 
     def test_castle_fences(self) -> None:

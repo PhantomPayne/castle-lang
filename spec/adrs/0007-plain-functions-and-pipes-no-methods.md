@@ -8,9 +8,10 @@
 
 Castle has no methods, no type-attached `impl` blocks, no `self` receiver
 parameter, and no extension methods; all callable logic is plain named
-functions called directly (`f(a, b)`) or chained with `|>`
-(`x |> f(a)` ≡ `f(x, a)`, RHS always a call), and `.` strictly means record
-field access or qualified namespace lookup.
+functions called directly (`List.get(items: xs, index: 0)`) or chained with
+`|>` (`xs |> List.get(index: 0)`, binding the piped value to parameter 0, RHS
+always a call), and `.` strictly means record field access or qualified
+namespace lookup.
 
 ## Context & Motivation
 
@@ -96,8 +97,8 @@ resolution and reinforces `finite-call-targets`.
   existed in `castle2` prior to this ADR).
 - Standard library helpers and user helpers compose identically in `|>` chains.
 - Accepted costs: short inline conditions write nested qualified calls (e.g.,
-  `String.contains(String.trim(email), "@")`) instead of dot-chains;
-  transition clauses name the root parameter (`given order.payment ...`);
+  `String.contains(text: String.trim(email), needle: "@")`) instead of
+  dot-chains; transition clauses name the root parameter (`given order.payment ...`);
   configured or stateful `provides` adapters cannot rely on `self` or closures
   and will need explicit wiring design in the capabilities chapter.
 

@@ -84,7 +84,8 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
     conf_dir = root / "conformance"
     if not conf_dir.is_dir():
         return []
-    cases: List[ConformanceCase] = []
+    parsed: List[Tuple[Path, bool, ConformanceCase]] = []
+    dirs_with_entrypoints: Set[Path] = set()
     for path in sorted(conf_dir.rglob("*.castle")):
         if path.is_symlink():
             continue
@@ -185,24 +186,41 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                 continue
             in_header = False
             has_code = True
-        # Companion helper modules inside multi-file scenario folders carry no
-        # @-directives and are skipped cleanly.
-        if not saw_directive:
-            continue
-        if not has_code:
-            header_issues.append(f"{rel}: scenario has no Castle code body")
-        cases.append(
-            ConformanceCase(
-                rel_path=rel,
-                scenario=scenario,
-                rules=tuple(rule_ids),
-                stage=stage,
-                expect=expect,
-                hint=hint,
-                why=why,
-                header_issues=tuple(header_issues),
+        if saw_directive:
+            dirs_with_entrypoints.add(path.parent)
+            if not has_code:
+                header_issues.append(f"{rel}: scenario has no Castle code body")
+        parsed.append(
+            (
+                path,
+                saw_directive,
+                ConformanceCase(
+                    rel_path=rel,
+                    scenario=scenario,
+                    rules=tuple(rule_ids),
+                    stage=stage,
+                    expect=expect,
+                    hint=hint,
+                    why=why,
+                    header_issues=tuple(header_issues),
+                ),
             )
         )
+
+    cases: List[ConformanceCase] = []
+    conf_resolved = conf_dir.resolve()
+    for path, saw_directive, case in parsed:
+        if not saw_directive:
+            parent = path.parent
+            is_companion = parent not in dirs_with_entrypoints and any(
+                anc.resolve() != conf_resolved
+                and conf_resolved in anc.resolve().parents
+                and anc in dirs_with_entrypoints
+                for anc in parent.parents
+            )
+            if is_companion:
+                continue
+        cases.append(case)
     return cases
 
 

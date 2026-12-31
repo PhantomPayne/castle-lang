@@ -66,7 +66,10 @@ fn line_total(price: Decimal, quantity: Int): Decimal {
   (`variant Rounding { HalfEven, HalfUp, HalfDown, Up, Down, Floor, Ceiling }`):
   `Decimal.div(dividend: ..., divisor: ..., scale: ..., rounding: ...)`
   (trapping on zero divisor with `trap[divide-by-zero]`) and
-  `Decimal.mul_round(left: ..., right: ..., scale: ..., rounding: ...)`.
+  `Decimal.mul_round(left: ..., right: ..., scale: ..., rounding: ...)`. Both
+  helpers accept any `Int` `scale` and trap with `trap[decimal-precision-loss]`
+  if the rounded result at that `scale` requires more than 34 significant
+  digits, or `trap[decimal-overflow]` if its exponent exceeds −6143 to +6144.
   Because WIT has no native decimal type, `Decimal` crosses WIT boundaries
   using a standard Castle WIT encoding defined in the future WIT interop
   chapter.

@@ -178,6 +178,24 @@ class ConformanceMatrixTests(unittest.TestCase):
                 "// @why Scenarios must contain Castle code.\n",
                 encoding="utf-8",
             )
+            (root / "conformance" / "core").mkdir()
+            (root / "conformance" / "core" / "valid_peer.castle").write_text(
+                "// @scenario Valid peer scenario\n"
+                "// @rule [core.one.1]\n"
+                "// @stage check\n"
+                "// @expect pass\n"
+                "// @why Establishes core directory as having entrypoints.\n\n"
+                "fn ok(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "core" / "lost_headers.castle").write_text(
+                "fn dropped(): Void {}\n",
+                encoding="utf-8",
+            )
+            (root / "conformance" / "standalone_no_headers.castle").write_text(
+                "fn orphan(): Void {}\n",
+                encoding="utf-8",
+            )
             _, issues = conformance_matrix.build_matrix(root)
             self.assertTrue(any("missing @scenario" in i for i in issues))
             self.assertTrue(any("core.missing.9" in i for i in issues))
@@ -198,6 +216,8 @@ class ConformanceMatrixTests(unittest.TestCase):
             self.assertTrue(any("empty_values.castle: malformed or empty @hint" in i for i in issues))
             self.assertTrue(any("empty_values.castle: malformed or empty @why" in i for i in issues))
             self.assertTrue(any("header_only.castle: scenario has no Castle code body" in i for i in issues))
+            self.assertTrue(any("lost_headers.castle: missing @scenario" in i for i in issues))
+            self.assertTrue(any("standalone_no_headers.castle: missing @scenario" in i for i in issues))
 
     def test_empty_or_missing_registry_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -78,8 +78,10 @@ silently swap arguments when a parameter order changes.
    and `conformance/core/call-label-on-unary-error.castle`, plus labeled
    positive scenarios (`decimal-from-int-valid.castle`,
    `pipe-and-match-valid.castle`).
-6. **Surface visibility:** every 2+-parameter call carries parameter labels at
-   the call site; parameter names are part of the public source API.
+6. **Surface visibility:** every direct or qualified 2+-parameter
+   named-function call carries parameter labels at the call site (indirect
+   calls through `fn(...)` parameters remain positional); parameter names are
+   part of the public source API.
 
 ## Threat Check
 

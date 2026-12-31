@@ -40,8 +40,8 @@ RULE_DEF_RE = re.compile(rf"\*\*\[({RULE_ID_INNER})\]\*\*")
 RULE_REF_RE = re.compile(rf"\[({RULE_ID_INNER})\]")
 DIAG_SLUG_INNER = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"
 DIAG_SLUG_FULL_RE = re.compile(rf"^{DIAG_SLUG_INNER}$")
-ERROR_CITE_RAW_RE = re.compile(r"\berror\[([^\]]+)\]")
-TRAP_CITE_RAW_RE = re.compile(r"\btrap\[([^\]]+)\]")
+ERROR_CITE_RAW_RE = re.compile(r"\berror\[([^\]]*)\]")
+TRAP_CITE_RAW_RE = re.compile(r"\btrap\[([^\]]*)\]")
 REGISTRY_ROW_RE = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*([a-z-]+)\s*\|")
 FENCE_OPEN_RE = re.compile(r"^(`{3,}|~{3,})(.*)$")
 CASTLE_INFO_RE = re.compile(
@@ -270,25 +270,39 @@ def check_diagnostics_registry(files_by_rel: Dict[str, str]) -> List[str]:
         if in_section is None or not stripped.startswith("|"):
             continue
         parts = [p.strip() for p in stripped.strip("|").split("|")]
-        if len(parts) < 2:
+        if not parts:
             continue
-        raw_slug, layer = parts[0], parts[1]
+        raw_slug = parts[0]
         if raw_slug.lower() in {"slug", "code"} or set(raw_slug) <= {"-", ":"}:
             continue
-        slug = raw_slug.strip("`").strip()
-        if not DIAG_SLUG_FULL_RE.match(slug):
+        if len(parts) < 2:
             issues.append(
                 f"spec/diagnostics.md:{lineno}: [diagnostics-registry] "
-                f"malformed slug '{raw_slug}'"
+                f"malformed table row (missing layer column)"
             )
-        elif slug in seen_slugs:
-            prev_sec, prev_line = seen_slugs[slug]
+            continue
+        layer = parts[1]
+        if not (raw_slug.startswith("`") and raw_slug.endswith("`") and len(raw_slug) > 2):
             issues.append(
                 f"spec/diagnostics.md:{lineno}: [diagnostics-registry] "
-                f"duplicate diagnostic slug '{slug}' (already in {prev_sec} at line {prev_line})"
+                f"malformed slug '{raw_slug}' (must be wrapped in backticks)"
             )
+            slug = raw_slug.strip("`").strip()
         else:
-            seen_slugs[slug] = (in_section, lineno)
+            slug = raw_slug[1:-1]
+            if not DIAG_SLUG_FULL_RE.match(slug):
+                issues.append(
+                    f"spec/diagnostics.md:{lineno}: [diagnostics-registry] "
+                    f"malformed slug '{raw_slug}'"
+                )
+            elif slug in seen_slugs:
+                prev_sec, prev_line = seen_slugs[slug]
+                issues.append(
+                    f"spec/diagnostics.md:{lineno}: [diagnostics-registry] "
+                    f"duplicate diagnostic slug '{slug}' (already in {prev_sec} at line {prev_line})"
+                )
+            else:
+                seen_slugs[slug] = (in_section, lineno)
         valid_layers = valid_by_section[in_section]
         if layer not in valid_layers:
             expected = " or ".join(sorted(valid_layers))

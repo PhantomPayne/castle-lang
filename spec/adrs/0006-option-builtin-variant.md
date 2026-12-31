@@ -81,9 +81,9 @@ helpers like `unwrap_or<T>`.
    `spec/core/02-types.md`; pairs with ADR 0009 for `is .Some(v)` narrowing.
 4. **Failure modes:** chaining `?.` on non-`Option` or `Option<Option<R>>`
    fails with `error[invalid-optional-chain]`; `or` on `Bool` fails with
-   `error[invalid-or-operand]`; unparenthesized `or` with `|>` fails with
-   `error[or-pipe-precedence]`; bare `.Some(5)` without an expected type fails
-   with `error[untyped-leading-dot]`.
+   `error[invalid-or-operand]`; an unparenthesized `|>` to the right of `or` in
+   the same chain fails with `error[or-pipe-precedence]`; bare `.Some(5)`
+   without an expected type fails with `error[untyped-leading-dot]`.
 5. **Executable falsifier:** `conformance/core/option-chain-join.castle`
    verifying `user?.profile?.name` joins `Option<Profile>` cleanly, plus
    negative tests for `invalid-optional-chain`, `invalid-or-operand`, and
