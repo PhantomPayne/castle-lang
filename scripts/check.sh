@@ -56,7 +56,15 @@ py_run() {
   fi
 }
 
+ensure_py_env() {
+  if ! py_run -c "import markdown_it" >/dev/null 2>&1; then
+    echo "Python tooling dependencies missing or outdated; run: uv sync --locked" >&2
+    return 1
+  fi
+}
+
 doclint_step() {
+  ensure_py_env || return 1
   py_run -m unittest scripts/test_doclint.py scripts/test_docstatus.py && py_run scripts/doclint.py check
 }
 
@@ -65,6 +73,7 @@ ratchet_step() {
 }
 
 conformance_matrix_step() {
+  ensure_py_env || return 1
   py_run -m unittest scripts/test_conformance_matrix.py && py_run scripts/conformance_matrix.py check
 }
 

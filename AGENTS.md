@@ -11,7 +11,7 @@ components.
 | Path | Altitude | Authority |
 |---|---|---|
 | `spec/` | Normative language truth | Governs implementation; compacted in place |
-| `design/` | Compiler & systems architecture | Governs internal implementation & tables |
+| `design/` | Compiler & systems architecture | Governs internal implementation & tables; compacted in place |
 | `handbook/` | Workflows, rubrics, milestones | Governs how we design, grade, and build |
 | `*/adrs/` | Historical ADRs (`spec/`, `design/`, `handbook/`) | Rationale ("why"); never overrides `spec/` |
 | `guide/` | Human learning docs | Illustrative; never overrides `spec/` |
@@ -19,9 +19,9 @@ components.
 
 ## Non-Negotiable Disciplines
 
-1. **`spec/` is compacted, never patched.** No amendment files, no `TBD`s, no
-   live decision overrides. When a decision is accepted, rewrite `spec/` cleanly
-   in place and delete superseded wording.
+1. **`spec/` and `design/` are compacted, never patched.** No amendment files,
+   no `TBD`s, no live decision overrides. When a decision is accepted, rewrite
+   the affected doc cleanly in place and delete superseded wording.
 2. **Never silently contradict `spec/`.** If code and `spec/` disagree, stop,
    record an ADR in `spec/adrs/` (language) or `design/adrs/` (systems), and
    settle it before coding.
