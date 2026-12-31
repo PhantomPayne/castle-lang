@@ -5,6 +5,7 @@
 Part of [`spec/THREAT_MODEL.md`](../THREAT_MODEL.md).
 
 - **Governing charter section:** [`spec/00-charter.md`](../00-charter.md) (*Named, explicit logic*)
+- **Governing spec rule:** [`spec/core/03-functions.md`](../core/03-functions.md) (`[fn.values.1]`)
 - **Rationale:** [`ADR 0002`](../adrs/0002-named-functions-no-lambdas.md)
 
 - **[threat.finite-call-targets.1]** **`finite-call-targets`
@@ -35,12 +36,13 @@ resolved target set.
 
 *Evidence state: Specified.*
 
-- Positive control: `map(xs, named_fn)` passes typechecking, its statically
-  resolved target set contains **exactly** the expected targets, and executing
-  it confirms the observed runtime calls match that resolved set.
+- Positive control: `xs |> List.filter_with(ctx: floor, keep: exceeds_min)`
+  passes typechecking, its statically resolved target set contains **exactly**
+  the expected targets, and executing it confirms the observed runtime calls
+  match that resolved set.
 - Negative probes: writing an anonymous lambda, storing a function in a
   record/variant/collection, returning a function, or instantiating a type
-  parameter with a function type each fail typechecking with the specific
-  diagnostic for disallowed function values.
+  parameter with a function type each fail typechecking with
+  `error[castle/function-value-escape]`.
 
 Back to [`spec/THREAT_MODEL.md`](../THREAT_MODEL.md).

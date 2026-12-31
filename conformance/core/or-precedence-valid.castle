@@ -1,0 +1,24 @@
+// @scenario Operator precedence keeps or above && and below |>
+// @rule [values.operators.1]
+// @rule [types.option.3]
+// @stage run
+// @expect pass
+// @why Placing or above comparisons and && avoids skipping guards when an Option is .Some(true).
+
+record Flags {
+  enabled: Option<Bool>,
+}
+
+pure fn allowed(flags: Flags, is_admin: Bool): Bool {
+  flags.enabled or false && is_admin
+}
+
+fn scenario(): Bool {
+  let enabled_flags = Flags {
+    enabled: .Some(true),
+  }
+  let m: Map<String, String> = ["k": "ok"]
+  !allowed(flags: enabled_flags, is_admin: false)
+    && allowed(flags: enabled_flags, is_admin: true)
+    && m |> Map.get(key: "k") or "x" == "ok"
+}

@@ -160,23 +160,30 @@ class DoclintTests(unittest.TestCase):
                 "## Diagnostic Registry\n"
                 "| ID | Layer | Summary | Spec Rule |\n"
                 "|---|---|---|---|\n"
-                "| `castle/type-mismatch` | types | mismatch | [a.b.1] |\n"
+                "| `castle/type-mismatch` | check | mismatch | [a.b.1] |\n"
+                "\n"
+                "## Trap Registry\n"
+                "| ID | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `castle/integer-overflow` | run | overflow | [a.b.1] |\n"
             ),
             "guide/errors.md": (
-                "Known error[castle/type-mismatch], custom warn[acme/no-pii-in-logs].\n"
-                "Bad `error[castle/unknown-slug]` and legacy `E0201`.\n"
-                "Malformed error[undeclared-capability], error[castle/a/b], warning[castle/missing].\n"
+                "Known error[castle/type-mismatch], custom warn[acme/no-pii-in-logs], trap[castle/integer-overflow].\n"
+                "Bad `error[castle/unknown-slug]`, `trap[castle/unknown-trap]`, and legacy `E0201`.\n"
+                "Malformed error[undeclared-capability], error[castle/a/b], error[], trap[], warning[castle/missing].\n"
                 "Linked error[castle/linked-typo](../spec/diagnostics.md) and error[castle/type-mismatch](../spec/diagnostics.md).\n"
                 "```text\nerror[castle/in-text-fence]\nE0999\n```\n"
                 "```rust\n// E0123 inside code fence is ignored\n```\n"
             ),
         }
         issues = doclint.check_diagnostics(files)
-        self.assertEqual(len(issues), 8, issues)
+        self.assertEqual(len(issues), 11, issues)
         self.assertTrue(any("castle/unknown-slug" in i for i in issues))
+        self.assertTrue(any("castle/unknown-trap" in i for i in issues))
         self.assertTrue(any("E0201" in i for i in issues))
         self.assertTrue(any("invalid diagnostic ID 'undeclared-capability'" in i for i in issues))
         self.assertTrue(any("invalid diagnostic ID 'castle/a/b'" in i for i in issues))
+        self.assertTrue(any("invalid diagnostic ID ''" in i for i in issues))
         self.assertTrue(any("castle/missing" in i for i in issues))
         self.assertTrue(any("castle/linked-typo" in i for i in issues))
         self.assertTrue(any("castle/in-text-fence" in i for i in issues))
@@ -189,6 +196,35 @@ class DoclintTests(unittest.TestCase):
         self.assertEqual(len(missing_issues), 1)
         self.assertIn("missing diagnostic registry", missing_issues[0])
 
+    def test_diagnostics_registry_validation(self) -> None:
+        files = {
+            "spec/diagnostics.md": (
+                "## Error Registry\n"
+                "| Slug | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `castle/method-syntax-unsupported` | check | dup1 | [a.b.1] |\n"
+                "| `castle/method-syntax-unsupported` | parse | dup2 | [a.b.1] |\n"
+                "| `bad` | check | missing namespace | [a.b.1] |\n"
+                "| `castle/bad-layer` | `check` | backticked | [a.b.1] |\n"
+                "| `castle/typo-layer` | chek | typo | [a.b.1] |\n"
+                "| `castle/only-slug` |\n"
+                "| castle/unquoted | check | unquoted | [a.b.1] |\n"
+                "\n"
+                "## Trap Registry\n"
+                "| Slug | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `castle/bad-trap-layer` | check | wrong layer | [a.b.1] |\n"
+            ),
+        }
+        issues = doclint.check_diagnostics_registry(files)
+        self.assertTrue(any("duplicate diagnostic 'castle/method-syntax-unsupported'" in i for i in issues))
+        self.assertTrue(any("malformed diagnostic ID '`bad`'" in i for i in issues))
+        self.assertTrue(any("invalid layer '`check`' for 'castle/bad-layer'" in i for i in issues))
+        self.assertTrue(any("invalid layer 'chek' for 'castle/typo-layer'" in i for i in issues))
+        self.assertTrue(any("missing layer column" in i for i in issues))
+        self.assertTrue(any("must be wrapped in backticks" in i and "castle/unquoted" in i for i in issues))
+        self.assertTrue(any("invalid layer 'check' for 'castle/bad-trap-layer'" in i for i in issues))
+
     def test_castle_fences_case_insensitive_detection(self) -> None:
         text = (
             "```castle\nlet x = 1\n```\n"
@@ -198,13 +234,21 @@ class DoclintTests(unittest.TestCase):
             "```castle:error(castle/type-mismatch)\nlet z = 3\n```\n"
             "```castle:error(castle/missing)\nlet w = 4\n```\n"
             "```castle:error(acme/no-pii-in-logs)\nlet c = 5\n```\n"
+            "```castle:trap(castle/integer-overflow)\nlet t = 6\n```\n"
+            "```castle:trap(castle/missing-trap)\nlet m = 7\n```\n"
         )
-        issues = doclint.check_castle_fences("spec/x.md", text, {"castle/type-mismatch"})
-        self.assertEqual(len(issues), 4, issues)
+        issues = doclint.check_castle_fences(
+            "spec/x.md",
+            text,
+            {"castle/type-mismatch"},
+            registered_traps={"castle/integer-overflow"},
+        )
+        self.assertEqual(len(issues), 5, issues)
         self.assertTrue(any("untagged or invalid" in i and "'castle'" in i for i in issues))
         self.assertTrue(any("untagged or invalid" in i and "'Castle'" in i for i in issues))
         self.assertTrue(any("castle:error(E0201)" in i for i in issues))
         self.assertTrue(any("castle/missing" in i for i in issues))
+        self.assertTrue(any("castle/missing-trap" in i for i in issues))
 
         no_reg_issues = doclint.check_castle_fences(
             "spec/x.md",
@@ -314,7 +358,7 @@ class DoclintTests(unittest.TestCase):
         }
         exact_files = set(files.keys())
         issues = doclint.check_traceability(files, exact_files)
-        self.assertEqual(len(issues), 5, issues)
+        self.assertEqual(len(issues), 3, issues)
         self.assertTrue(
             any("design/missing.md" in i and "[design-trace]" in i for i in issues)
         )
@@ -324,13 +368,19 @@ class DoclintTests(unittest.TestCase):
         self.assertTrue(
             any("design/adrs/0002-bad.md" in i and "[design-adr-trace]" in i for i in issues)
         )
-        self.assertTrue(
-            any("0006-missing-status.md" in i and "missing or malformed" in i for i in issues)
-        )
-        self.assertTrue(
-            any("0007-bad-status.md" in i and "invalid ADR status" in i for i in issues)
-        )
         self.assertFalse(any("design/hosts/README.md" in i for i in issues))
+
+        status_issues = doclint.check_adr_statuses(files)
+        self.assertEqual(len(status_issues), 3, status_issues)
+        self.assertTrue(
+            any("spec/adrs/0001.md" in i and "missing or malformed" in i for i in status_issues)
+        )
+        self.assertTrue(
+            any("0006-missing-status.md" in i and "missing or malformed" in i for i in status_issues)
+        )
+        self.assertTrue(
+            any("0007-bad-status.md" in i and "invalid ADR status" in i for i in status_issues)
+        )
 
     def test_doc_meta_parsing_and_validation(self) -> None:
         self.assertEqual(len(doclint.check_doc_meta("spec/a.md", "# Title\n")), 1)
@@ -354,7 +404,7 @@ class DoclintTests(unittest.TestCase):
         issues = doclint.check_doc_meta("spec/a.md", bad)
         self.assertEqual(len(issues), 3)
 
-    def test_anti_slop_progressive_enforcement(self) -> None:
+    def test_anti_slop_all_docs(self) -> None:
         sloppy = (
             "This document\ndefines Castle.\n\n"
             "We leverage robust, crucial, leveraged, seamless tooling. It's not\njust a compiler.\n"
@@ -366,19 +416,27 @@ class DoclintTests(unittest.TestCase):
             "certainty": "settled",
         }
 
-        self.assertEqual(doclint.check_anti_slop("spec/a.md", sloppy, ai_meta), [])
-        issues = doclint.check_anti_slop("spec/a.md", sloppy, focused_meta)
-        self.assertEqual(len(issues), 7, issues)
-        self.assertTrue(any("meta-opener" in i for i in issues))
-        self.assertTrue(any("'leverage'" in i for i in issues))
-        self.assertTrue(any("'robust'" in i for i in issues))
-        self.assertTrue(any("'crucial'" in i for i in issues))
-        self.assertTrue(any("'leveraged'" in i for i in issues))
-        self.assertTrue(any("'seamless'" in i for i in issues))
-        self.assertTrue(any("binary-reframe" in i for i in issues))
+        for label, path, meta in (
+            ("ai-draft", "spec/a.md", ai_meta),
+            ("co-focused", "spec/a.md", focused_meta),
+            ("headerless-adr", "spec/adrs/0001.md", None),
+        ):
+            with self.subTest(label=label):
+                issues = doclint.check_anti_slop(path, sloppy, meta)
+                self.assertEqual(len(issues), 7, issues)
+                self.assertTrue(any("meta-opener" in i for i in issues))
+                self.assertTrue(any("'leverage'" in i for i in issues))
+                self.assertTrue(any("'robust'" in i for i in issues))
+                self.assertTrue(any("'crucial'" in i for i in issues))
+                self.assertTrue(any("'leveraged'" in i for i in issues))
+                self.assertTrue(any("'seamless'" in i for i in issues))
+                self.assertTrue(any("binary-reframe" in i for i in issues))
 
         exempt = "Avoid `leverage` in prose.\n```text\nThis document defines X.\n```\n"
         self.assertEqual(doclint.check_anti_slop("spec/a.md", exempt, focused_meta), [])
+        self.assertEqual(
+            doclint.check_anti_slop("handbook/writing.md", sloppy, focused_meta), []
+        )
 
     def test_spec_vendor_neutrality(self) -> None:
         flagged = [
@@ -489,7 +547,7 @@ class DoclintTests(unittest.TestCase):
             )
             (root / "spec" / "00-charter.md").write_text(
                 "<!-- doc: kind=explanation craft=co-focused certainty=settled -->\n"
-                "# Charter\n\n- **[core.one.1]** One rule.\n",
+                "# Charter\n\n- **[core.one.1]** One rule (`error[castle/type-mismatch]`).\n",
                 encoding="utf-8",
             )
             (root / "spec" / "glossary.md").write_text(
@@ -505,7 +563,7 @@ class DoclintTests(unittest.TestCase):
                 "## Diagnostic Registry\n"
                 "| ID | Layer | Summary | Spec Rule |\n"
                 "|---|---|---|---|\n"
-                "| `castle/type-mismatch` | types | mismatch | [core.one.1] |\n",
+                "| `castle/type-mismatch` | check | mismatch | [core.one.1] |\n",
                 encoding="utf-8",
             )
             (root / "design" / "hosts").mkdir()
@@ -553,7 +611,7 @@ class DoclintTests(unittest.TestCase):
                 "## Diagnostic Registry\n"
                 "| ID | Layer | Summary | Spec Rule |\n"
                 "|---|---|---|---|\n"
-                "| `castle/type-mismatch` | types | ok | [alpha.one.1] |\n",
+                "| `castle/type-mismatch` | check | ok | [alpha.one.1] |\n",
                 encoding="utf-8",
             )
             (root / "spec" / "drafts" / "bad.md").write_text(
@@ -608,6 +666,98 @@ class DoclintTests(unittest.TestCase):
                     self.assertIn(tag, joined)
             self.assertIn("untagged or invalid", joined)
             self.assertIn("unclosed fenced block", joined)
+
+    def test_ghost_history(self) -> None:
+        bad_adr = (
+            "Avoids `T?` in `castle2`.\n"
+            "Also never mention castle1.\n"
+        )
+        issues = doclint.check_ghost_history("spec/adrs/0005.md", bad_adr)
+        self.assertEqual(len(issues), 2, issues)
+        self.assertTrue(all("[ghost-history]" in i for i in issues))
+        self.assertTrue(any("castle2" in i for i in issues))
+        self.assertTrue(any("castle1" in i for i in issues))
+
+        spec_issues = doclint.check_ghost_history(
+            "spec/core/01.md", "In castle2, values are immutable.\n"
+        )
+        self.assertEqual(len(spec_issues), 1, spec_issues)
+        self.assertIn("castle2", spec_issues[0])
+
+        self.assertEqual(
+            doclint.check_ghost_history("handbook/writing.md", bad_adr), []
+        )
+        self.assertEqual(
+            doclint.check_ghost_history(".greptile/rules.md", bad_adr), []
+        )
+        self.assertEqual(
+            doclint.check_ghost_history(
+                "spec/core/02.md", "There is no `T?` syntax.\n"
+            ),
+            [],
+        )
+
+    def test_python_uv_commands(self) -> None:
+        md_bad = (
+            "Run `python3 scripts/ratchet.py check`.\n"
+            "```sh\npython scripts/doclint.py check\n```\n"
+            "Good: `uv run python scripts/ratchet.py check`, "
+            "`uv run --no-sync python scripts/doclint.py check`, and "
+            "`uv run --locked python scripts/doclint.py check`.\n"
+        )
+        issues = doclint.check_python_uv_commands("handbook/a.md", md_bad)
+        self.assertEqual(len(issues), 2, issues)
+        self.assertTrue(all("[python-uv]" in i for i in issues))
+
+        py_bad = "#!/usr/bin/env python3\n# Run: python3 scripts/foo.py\n"
+        self.assertEqual(
+            len(doclint.check_python_uv_commands("scripts/foo.py", py_bad)), 1
+        )
+        self.assertEqual(
+            doclint.check_python_uv_commands("scripts/test_foo.py", py_bad), []
+        )
+
+    def test_diagnostic_rule_alignment(self) -> None:
+        files = {
+            "spec/core/a.md": (
+                "**[core.a.1]** Emits `error[castle/bad-a]`.\n\n"
+                "**[core.a.2]** Clean rule with no diagnostic.\n"
+            ),
+            "spec/diagnostics.md": (
+                "## Error Registry\n"
+                "| ID | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `castle/bad-a` | check | ok | [core.a.1] |\n"
+                "| `castle/bad-b` | check | wrong rule | [core.a.2] |\n"
+                "| `castle/bad-c` | check | missing rule | [core.a.9] |\n"
+                "| `castle/bad-d` | check | missing column |\n"
+                "\n"
+                "## Trap Registry\n"
+                "| ID | Layer | Summary | Spec Rule |\n"
+                "|---|---|---|---|\n"
+                "| `castle/trap-a` | run | missing trap mention | [core.a.1] |\n"
+            ),
+        }
+        issues = doclint.check_diagnostic_rule_alignment(files)
+        self.assertEqual(len(issues), 4, issues)
+        self.assertTrue(any("error[castle/bad-b]" in i for i in issues))
+        self.assertTrue(any("unknown rule '[core.a.9]'" in i for i in issues))
+        self.assertTrue(any("row 'castle/bad-d' is missing a" in i for i in issues))
+        self.assertTrue(any("trap[castle/trap-a]" in i for i in issues))
+
+    def test_adr_statuses_and_rule_id_exemption(self) -> None:
+        files = {
+            "spec/core/a.md": "**[core.a.1]** Live rule.\n",
+            "spec/adrs/README.md": "# ADRs\n",
+            "spec/adrs/0001-ok.md": "- **Status:** `accepted-compacted`\nOld ref [core.old.9].\n",
+            "spec/adrs/0002-bad.md": "# Missing status\n",
+            "handbook/adrs/0001-invalid.md": "- **Status:** `wip`\n",
+        }
+        status_issues = doclint.check_adr_statuses(files)
+        self.assertEqual(len(status_issues), 2, status_issues)
+        self.assertTrue(any("spec/adrs/0002-bad.md" in i for i in status_issues))
+        self.assertTrue(any("handbook/adrs/0001-invalid.md" in i for i in status_issues))
+        self.assertEqual(doclint.check_rule_ids(files), [])
 
 
 if __name__ == "__main__":

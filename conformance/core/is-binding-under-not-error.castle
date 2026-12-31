@@ -1,0 +1,14 @@
+// @scenario Payload binding with is .Case(v) under negation is rejected
+// @rule [fn.narrow.1]
+// @stage check
+// @expect fail:castle/invalid-narrowing
+// @hint use match or a positive `if user is .Some(name)` branch
+// @why Payload bindings are sound only in positive && conjuncts of if conditions.
+
+fn greeting(user: Option<String>): String {
+  if !(user is .Some(name)) {
+    "guest"
+  } else {
+    "guest"
+  }
+}

@@ -1,0 +1,15 @@
+// @scenario Piping into a 2-parameter function still requires parameter labels
+// @rule [fn.calls.2]
+// @rule [fn.calls.3]
+// @stage check
+// @expect fail:castle/call-argument-error
+// @hint 19.99 |> line_total(quantity: 2)
+// @why Declared arity governs labeling so pipes cannot bypass labels or silently swap binary arguments.
+
+pure fn line_total(price: Decimal, quantity: Int): Decimal {
+  price * Decimal.from_int(quantity)
+}
+
+fn bad(): Decimal {
+  19.99 |> line_total(2)
+}

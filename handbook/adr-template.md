@@ -10,40 +10,37 @@ scaffolding, docs, site, and workflow decisions.
 - **Status:** `draft` | `review` | `accepted-compacted` | `rejected` | `superseded`
 - **Date:** YYYY-MM-DD
 - **Scope:** `spec/` | `design/` | `handbook/` | `tooling`
-
-## One Decision
-
-State the single decision in 1–2 sentences. Separate independent choices into
-separate ADRs.
-
-## Context & Motivation
-
-What concrete problem, gap, or falsification result triggered this?
+- **Compacted into:** <live doc path(s)> *(add `Superseded by:` when `superseded`)*
 
 ## Decision
 
-Exact syntax, semantics, or architectural contract to adopt.
+State the single decision in 1–3 sentences. Point to the live `spec/`,
+`design/`, or `handbook/` doc for exact rules and signatures instead of
+restating them verbatim.
 
-## Against (Alternatives Considered)
+## Why
 
-List realistic alternatives and **why** each was rejected (including accepted
-tradeoffs of the chosen option).
+What concrete problem, gap, or falsification result triggered this?
+
+## Against
+
+List realistic alternatives and **why** each was rejected.
 
 - **Alternative A:** ...
 - **Alternative B:** ...
 
-## 6-Question Decision Gate
+## Consequences & Costs
 
-1. **One decision:** what single choice is made, and which consequences follow mechanically?
-2. **Affected surfaces:** which `[rule.id]`s, diagnostic IDs, `design/` docs, conformance tests, and stories change?
-3. **Status & dependencies:** what is already built, ruled, or blocked?
-4. **Failure modes:** behavior on success, `raise`, trap, cancellation, retry, and partial completion?
-5. **Executable falsifier:** what test fails if this guarantee breaks, and what independent oracle detects it?
-6. **Surface visibility:** what changes in the emitted WASM artifact, `.facts.lock`, `castlec diff`, and replay journal, and what must *never* appear there?
+List only real consequences, accepted costs, and actual deletions from this
+repo (omit deletions if nothing was removed). Keep rejected alternatives in
+`## Against` — do not mention working-directory names, earlier prototypes, PR
+numbers, or things absent from this repo.
+
+- ...
 
 ## Threat Check
 
-See `handbook/threat-modeling.md` (including the 5-question
+See [`threat-modeling.md`](threat-modeling.md) (including the 5-question
 **Don't Over-Promise** check). If this ADR does not touch a trust boundary,
 replace the block below with `No boundary impact, because <reason>.`
 
@@ -56,21 +53,22 @@ Disposition and owner:
 Falsifier (Specified | Executable | Verified):
 ```
 
-## Consequences & Deletions
+---
 
-- What gets deleted, merged, or simplified?
-- What new complexity or cost is accepted?
+## Author Gate (Check Before Merging — Do Not Copy Into Stored ADRs)
 
-## Compaction Checklist
-
-Before setting status to `accepted-compacted`:
-
-- [ ] Normative target docs (`spec/`, `design/`, or `handbook/`) rewritten cleanly in place (no amendment note, no leftover old text)
-- [ ] Applicable existing companion surfaces updated (`spec/glossary.md`, `spec/diagnostics.md`, `spec/grammar/` — mark N/A if unaffected or not yet created)
-- [ ] `uv run --no-sync python scripts/conformance_matrix.py write && ./scripts/check.sh` passed
-
-## Implementation Follow-Ups
-
-Informational — does not block `accepted-compacted`; tracked live in `conformance/CONFORMANCE.md`, `docstatus.py`, and threat-model falsifier evidence states:
-
-- [ ] Executable BDD scenarios (`conformance/`), adversarial probes (`stories/`), `design/` docs, and compiler/host implementation as milestones land
+- **Simplicity check:** can ordinary explicit code solve this without new
+  compiler machinery, inference, flags, or hidden state?
+- **One decision:** one choice per ADR; split independent choices.
+- **Affected surfaces:** which live docs, diagnostics, `design/` docs, and
+  conformance scenarios change?
+- **Dependencies:** what must already exist or change alongside this?
+- **Failure modes:** behavior on success, `raise`, trap, cancellation, retry,
+  and partial completion?
+- **Executable falsifier:** what test fails if this guarantee breaks, and what
+  independent oracle detects it?
+- **Surface visibility:** what changes in the emitted WASM artifact,
+  `.facts.lock`, `castlec diff`, or replay journal, and what must stay out?
+- **Pre-merge compaction:** rewrite target docs cleanly in place, update
+  `spec/glossary.md` and `spec/diagnostics.md` if affected, and run
+  `./scripts/check.sh`.

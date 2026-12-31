@@ -1,0 +1,30 @@
+// @scenario Optional field chaining joins nested Option fields cleanly
+// @rule [types.option.2]
+// @rule [types.option.3]
+// @stage run
+// @expect pass
+// @why Chaining across Option<Profile> joins one Option layer per step while keeping types non-flattening.
+
+record Profile {
+  name: String,
+}
+
+record User {
+  profile: Option<Profile>,
+}
+
+pure fn display_name(user: Option<User>): String {
+  user?.profile?.name or "anon"
+}
+
+fn scenario(): Bool {
+  let alice = User {
+    profile: .Some(Profile { name: "Alice" }),
+  }
+  let empty = User {
+    profile: .None,
+  }
+  display_name(.Some(alice)) == "Alice"
+    && display_name(.Some(empty)) == "anon"
+    && display_name(.None) == "anon"
+}

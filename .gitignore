@@ -9,3 +9,4 @@ evals/results/*.raw.jsonl
 site/node_modules/
 site/dist/
 site/.astro/
+conformance/CONFORMANCE.md

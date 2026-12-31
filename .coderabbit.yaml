@@ -20,19 +20,30 @@ reviews:
       instructions: |
         `spec/` is normative language truth and is compacted in place, never patched.
         Flag any TBD/TODO/FIXME, amendment phrasing, undocumented contradictions with `spec/00-charter.md` or `spec/THREAT_MODEL.md`, or overpromises about host-enforced business logic.
+        Also flag ghost history or prototype/worktree codenames (`castle1`, `castle2`, PR numbers, intra-PR diffs), vacuous negatives (for example, "none existed prior to this ADR"), temporal filler in compacted normative clauses ("upcoming"/"future" where a timeless rule works), AI-slop tells per `handbook/writing.md` (meta-openers, filler words, binary reframes, stacked em-dashes), un-namespaced diagnostic IDs (must be `castle/<slug>`), and implementation mechanisms leaking into `spec/`.
+    - path: "**/adrs/**"
+      instructions: |
+        Verify `## Consequences & Costs` states only real consequences, accepted costs, and actual deletions from the base branch.
+        Flag claims of deleting features absent from the base branch, bullets repeating `## Against` as "Avoids ..." / "Rules out ...", vacuous negatives ("none existed prior to this ADR"), PR-number or intra-PR revision narration, and prototype codenames (`castle1`, `castle2`).
     - path: "design/**"
       instructions: |
         `design/` is compacted in place, never patched — flag amendment files or TBD/TODO/FIXME markers.
         Verify compiler and systems architecture docs stay strictly at implementation altitude, link to the live `spec/` docs they implement, never contradict `spec/`, and preserve one definition per concept.
     - path: "handbook/**"
       instructions: |
-        Check process guides and ADRs against `handbook/writing.md` (clear altitude, Diataxis kind/craft/certainty header, concrete falsifiers).
+        Check process guides and ADRs against `handbook/writing.md` (clear altitude, Diataxis kind/craft/certainty header, concrete falsifiers, no meta-prose or vacuous negatives, markdown links staying strictly inside `handbook/`, and `uv run python` for script commands).
+    - path: "README.md"
+      instructions: |
+        Verify illustrative Castle snippets match `spec/core/` syntax (declared-arity parameter labels, no methods or `self`, `castle/<slug>` diagnostic IDs) and pitch prose follows `handbook/writing.md`.
+    - path: "conformance/**"
+      instructions: |
+        Verify `@scenario`, `@rule`, `@stage`, `@expect`, and `@why` headers, canonical `castle/<slug>` diagnostic IDs, and non-vacuous assertions matching `spec/core/`.
     - path: "site/**"
       instructions: |
         Check Astro, TypeScript, and CSS for accessibility, contrast, responsive layout, and Node native type-stripping compatibility (`import type` for types, no TS enums or parameter properties).
     - path: "scripts/**"
       instructions: |
-        Ensure verification gates fail loudly with zero silent skips and maintain full unittest coverage.
+        Ensure verification gates fail loudly with zero silent skips, maintain full unittest coverage, and use `uv run python` rather than bare `python`/`python3` for script commands.
   tools:
     actionlint:
       enabled: true

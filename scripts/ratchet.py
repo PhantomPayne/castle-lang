@@ -2,8 +2,8 @@
 """Enforce context-window budgets, file size limits, and shrinking ratchets.
 
 Usage:
-    python3 scripts/ratchet.py check    fail on any file or aggregate budget violation
-    python3 scripts/ratchet.py lower    lower/drop oversized_files ceilings after splits
+    uv run python scripts/ratchet.py check    fail on any file or aggregate budget violation
+    uv run python scripts/ratchet.py lower    lower/drop oversized_files ceilings after splits
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ def check_sizes(
                 )
             elif size <= limit or _ceiling(size) < cap:
                 issues.append(
-                    f"{rel}: shrank to {size} bytes (ceiling {cap}); run: python3 scripts/ratchet.py lower"
+                    f"{rel}: shrank to {size} bytes (ceiling {cap}); run: uv run python scripts/ratchet.py lower"
                 )
         elif size > limit:
             issues.append(
@@ -85,7 +85,7 @@ def check_sizes(
     for rel in sorted(oversized):
         if rel not in files:
             issues.append(
-                f"{rel}: listed in oversized_files but missing; run: python3 scripts/ratchet.py lower"
+                f"{rel}: listed in oversized_files but missing; run: uv run python scripts/ratchet.py lower"
             )
 
     usage = measure_budgets(files)

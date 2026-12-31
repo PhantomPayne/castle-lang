@@ -11,8 +11,16 @@ Checks:
   7. Unclosed markdown fenced blocks and unclosed HTML comments reported loudly across all .md files
   8. Exact-case relative/root-absolute links & images, #fragment anchors, handbook/ containment, and spec/ -> design/ ban
   9. One-way traceability: design/ -> spec/ and accepted-compacted design/adrs/ -> design/
- 10. Two-axis doc-meta headers (including README.md) and anti-slop checks on co-focused/hand-written docs
+ 10. Two-axis doc-meta headers (including README.md) and anti-slop checks on all authored docs (including ai-draft and ADRs)
  11. Vendor- and runtime-neutrality in normative spec/ prose, HTML, link/image URLs, and non-code/indented blocks (outside spec/adrs/)
+ 12. No prototype codenames (`castle1`/`castle2`) in Markdown prose
+ 13. Use `uv run python scripts/...` rather than bare `python`/`python3` in Markdown and scripts/*.py
+ 14. Alignment between spec/diagnostics.md registry rows and their cited spec rules
+ 15. Valid ADR status headers across all */adrs/ directories (historical ADRs are exempt from rule-ID checks)
+
+Anti-overfitting rule: only add checks here when the violation is an objective
+fact, the fix is obvious, and no fragile regex exceptions are needed. Leave
+phrasing, nuance, and design taste to handbook/writing.md and PR review.
 
 Usage:
     uv run python scripts/doclint.py check
@@ -50,12 +58,16 @@ RULE_BARE_RE = re.compile(rf"^({RULE_ID_INNER})$")
 DIAG_SEGMENT = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
 DIAG_ID_INNER = rf"{DIAG_SEGMENT}/{DIAG_SEGMENT}"
 DIAG_ID_RE = re.compile(rf"^{DIAG_ID_INNER}$")
-DIAG_BRACKET_RE = re.compile(r"\b(?:error|warn|warning)\[([^\]]+)\]")
-DIAG_PREFIX_RE = re.compile(r"\b(?:error|warn|warning)$")
+DIAG_BRACKET_RE = re.compile(r"\b(error|warn|warning|trap)\[([^\]]*)\]")
+DIAG_PREFIX_RE = re.compile(r"\b(error|warn|warning|trap)$")
 LEGACY_ERROR_CODE_RE = re.compile(r"\b(E0\d{3})\b")
 CASTLE_INFO_RE = re.compile(
-    rf"^castle:(?:valid|parse-only|grammar|pseudo|error(?:\(({DIAG_ID_INNER})\))?)$"
+    rf"^castle:(?:valid|parse-only|grammar|pseudo|(?P<kind>error|trap)(?:\((?P<diag>{DIAG_ID_INNER})\))?)$"
 )
+VALID_ERROR_LAYERS = {"parse", "check"}
+VALID_TRAP_LAYERS = {"run"}
+ERROR_REGISTRY_HEADINGS = {"Error Registry", "Diagnostic Registry"}
+TRAP_REGISTRY_HEADINGS = {"Trap Registry"}
 
 ADR_STATUS_RE = re.compile(r"^\s*[-*]\s*\*\*Status:\*\*\s*`([a-z-]+)`\s*$", re.MULTILINE)
 VALID_ADR_STATUSES = {
@@ -105,6 +117,11 @@ FILLER_WORDS_RE = re.compile(
 BINARY_REFRAME_RE = re.compile(
     r"\b(?:it is|it's|this is) not just\b",
     re.IGNORECASE,
+)
+GHOST_CODENAME_RE = re.compile(r"\bcastle[12]\b", re.IGNORECASE)
+BARE_PYTHON_SCRIPTS_RE = re.compile(r"\bpython3?\s+scripts/")
+UV_RUN_PYTHON_PREFIX_RE = re.compile(
+    r"uv\s+run(?:\s+--?[a-zA-Z0-9_-]+(?:=\S+)?)*\s+$"
 )
 VENDOR_RUNTIMES_ICASE_RE = re.compile(
     r"(?<![A-Za-z])(wasmtime|wasmer|wasmedge|fermyon|wasmcloud|rivet|cloudflare|wrangler|fastly)(?![A-Za-z])",
@@ -333,9 +350,8 @@ def check_anti_slop(
     meta: Optional[Dict[str, str]],
     tokens: Optional[List[Token]] = None,
 ) -> List[str]:
-    """Enforce concrete anti-slop prose rules strictly on co-focused / hand-written docs."""
-    if not meta or meta.get("craft") not in {"co-focused", "hand-written"}:
-        return []
+    """Enforce concrete anti-slop prose rules on all authored docs (including ai-draft and ADRs)."""
+    del meta
     if rel == "handbook/writing.md":
         return []
     if tokens is None:
@@ -353,6 +369,238 @@ def check_anti_slop(
         if BINARY_REFRAME_RE.search(prose):
             issues.append(
                 f"{rel}:{lineno}: [anti-slop] cut binary-reframe cliche ('not just ...'); state what it does directly"
+            )
+    return issues
+
+
+def check_ghost_history(
+    rel: str,
+    text: str,
+    tokens: Optional[List[Token]] = None,
+) -> List[str]:
+    """Flag prototype/worktree codenames (`castle1`/`castle2`) in Markdown prose."""
+    if rel in {"handbook/writing.md", ".greptile/rules.md"}:
+        return []
+    if tokens is None:
+        tokens, _ = parse_markdown(text)
+    issues: List[str] = []
+    for lineno, _, prose_with_code in _iter_inline_prose(tokens):
+        for match in GHOST_CODENAME_RE.finditer(prose_with_code):
+            issues.append(
+                f"{rel}:{lineno}: [ghost-history] use 'Castle' instead of prototype codename '{match.group(0)}'"
+            )
+    return issues
+
+
+def _has_bare_python_scripts(line: str) -> bool:
+    for match in BARE_PYTHON_SCRIPTS_RE.finditer(line):
+        if UV_RUN_PYTHON_PREFIX_RE.search(line[: match.start()]):
+            continue
+        return True
+    return False
+
+
+def check_python_uv_commands(
+    rel: str,
+    text: str,
+    tokens: Optional[List[Token]] = None,
+) -> List[str]:
+    """Flag bare python/python3 invocations targeting scripts/; require 'uv run python'."""
+    if rel.endswith(".md"):
+        if tokens is None:
+            tokens, _ = parse_markdown(text)
+        issues: List[str] = []
+        for lineno, _, prose_with_code in _iter_inline_prose(tokens):
+            if _has_bare_python_scripts(prose_with_code):
+                issues.append(
+                    f"{rel}:{lineno}: [python-uv] use 'uv run python scripts/...' instead of bare python/python3"
+                )
+        for tok in tokens:
+            if tok.type != "fence":
+                continue
+            start_line = (tok.map[0] + 1) if tok.map else 1
+            for offset, line in enumerate(tok.content.splitlines(), start=1):
+                if _has_bare_python_scripts(line):
+                    issues.append(
+                        f"{rel}:{start_line + offset}: [python-uv] use 'uv run python scripts/...' instead of bare python/python3"
+                    )
+        return issues
+    if (
+        rel.startswith("scripts/")
+        and rel.endswith(".py")
+        and not rel.startswith("scripts/test_")
+    ):
+        issues = []
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            if lineno == 1 and line.startswith("#!"):
+                continue
+            if _has_bare_python_scripts(line):
+                issues.append(
+                    f"{rel}:{lineno}: [python-uv] use 'uv run python scripts/...' instead of bare python/python3"
+                )
+        return issues
+    return []
+
+
+def _extract_rule_spans(
+    files_by_rel: Dict[str, str],
+) -> Dict[str, str]:
+    """Map each spec rule ID to its text span until the next rule ID or heading."""
+    rule_spans: Dict[str, str] = {}
+    rule_marker_re = re.compile(rf"\*\*\[({RULE_ID_INNER})\]\*\*")
+    heading_re = re.compile(r"^#{1,6}\s")
+    for rel in sorted(files_by_rel):
+        if not _is_spec_md(rel):
+            continue
+        lines = files_by_rel[rel].splitlines()
+        cur_id: Optional[str] = None
+        cur_lines: List[str] = []
+        in_fence = False
+        fence_char = ""
+        fence_len = 0
+
+        def _flush() -> None:
+            nonlocal cur_id, cur_lines
+            if cur_id is not None and cur_id not in rule_spans:
+                rule_spans[cur_id] = "\n".join(cur_lines)
+            cur_id = None
+            cur_lines = []
+
+        for line in lines:
+            stripped = line.lstrip()
+            m_fence = re.match(r"^(`{3,}|~{3,})", stripped)
+            if m_fence:
+                marker = m_fence.group(1)
+                if not in_fence:
+                    in_fence = True
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                elif marker[0] == fence_char and len(marker) >= fence_len:
+                    in_fence = False
+                if cur_id is not None:
+                    cur_lines.append(line)
+                continue
+            if in_fence:
+                if cur_id is not None:
+                    cur_lines.append(line)
+                continue
+            if heading_re.match(stripped):
+                _flush()
+                continue
+            m_rule = rule_marker_re.search(line)
+            if m_rule:
+                _flush()
+                cur_id = m_rule.group(1)
+                cur_lines = [line]
+            elif cur_id is not None:
+                cur_lines.append(line)
+        _flush()
+    return rule_spans
+
+
+def check_diagnostic_rule_alignment(
+    files_by_rel: Dict[str, str],
+    tokens_by_rel: Optional[Dict[str, List[Token]]] = None,
+) -> List[str]:
+    """Ensure every spec/diagnostics.md row cites a rule that mentions that diagnostic."""
+    if "spec/diagnostics.md" not in files_by_rel:
+        return []
+    diagnostics_text = files_by_rel["spec/diagnostics.md"]
+    if tokens_by_rel is not None and "spec/diagnostics.md" in tokens_by_rel:
+        tokens = tokens_by_rel["spec/diagnostics.md"]
+    else:
+        tokens, _ = parse_markdown(diagnostics_text)
+
+    rule_spans = _extract_rule_spans(files_by_rel)
+    kind_by_heading = {
+        "Error Registry": "error",
+        "Diagnostic Registry": "error",
+        "Trap Registry": "trap",
+    }
+    issues: List[str] = []
+    in_section: Optional[str] = None
+    in_tbody = False
+    row_line = 1
+    row_cells: Optional[List[str]] = None
+
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx]
+        if tok.type == "heading_open" and tok.tag == "h2" and idx + 1 < len(tokens):
+            heading_text = _inline_text(tokens[idx + 1], include_code=True).strip()
+            in_section = heading_text if heading_text in kind_by_heading else None
+            idx += 2
+            continue
+        if in_section is not None:
+            if tok.type == "tbody_open":
+                in_tbody = True
+            elif tok.type == "tbody_close":
+                in_tbody = False
+            elif in_tbody and tok.type == "tr_open":
+                row_cells = []
+                row_line = (tok.map[0] + 1) if tok.map else 1
+            elif in_tbody and tok.type == "tr_close":
+                if row_cells and len(row_cells) >= 2:
+                    raw_id = row_cells[0]
+                    rule_cell = row_cells[3] if len(row_cells) >= 4 else ""
+                    if raw_id.startswith("`") and raw_id.endswith("`") and len(raw_id) > 2:
+                        diag_id = raw_id[1:-1]
+                        if DIAG_ID_RE.match(diag_id):
+                            kind = kind_by_heading[in_section]
+                            rule_matches = list(RULE_REF_RE.finditer(rule_cell))
+                            if not rule_matches:
+                                issues.append(
+                                    f"spec/diagnostics.md:{row_line}: [diagnostics-drift] "
+                                    f"row '{diag_id}' is missing a [section.topic.N] Spec Rule citation"
+                                )
+                            else:
+                                expected_token = f"{kind}[{diag_id}]"
+                                for m_rule in rule_matches:
+                                    rule_id = m_rule.group(1)
+                                    if rule_id not in rule_spans:
+                                        issues.append(
+                                            f"spec/diagnostics.md:{row_line}: [diagnostics-drift] "
+                                            f"row '{diag_id}' cites unknown rule '[{rule_id}]'"
+                                        )
+                                    elif expected_token not in rule_spans[rule_id]:
+                                        issues.append(
+                                            f"spec/diagnostics.md:{row_line}: [diagnostics-drift] "
+                                            f"rule '[{rule_id}]' does not mention '{expected_token}'"
+                                        )
+                row_cells = None
+            elif (
+                in_tbody
+                and row_cells is not None
+                and tok.type == "td_open"
+                and idx + 1 < len(tokens)
+            ):
+                cell_tok = tokens[idx + 1]
+                if cell_tok.type == "inline":
+                    row_cells.append(_reconstruct_cell(cell_tok))
+                    idx += 2
+                    continue
+        idx += 1
+    return issues
+
+
+def check_adr_statuses(files_by_rel: Dict[str, str]) -> List[str]:
+    """Validate '- **Status:** `<status>`' headers on all */adrs/ files (excluding README.md)."""
+    issues: List[str] = []
+    for rel in sorted(files_by_rel):
+        if not _is_adr_md(rel) or _is_readme_md(rel):
+            continue
+        status_match = ADR_STATUS_RE.search(files_by_rel[rel])
+        if not status_match:
+            issues.append(
+                f"{rel}:1: [adr-status] missing or malformed "
+                "'- **Status:** `<status>`' header"
+            )
+            continue
+        status = status_match.group(1)
+        if status not in VALID_ADR_STATUSES:
+            issues.append(
+                f"{rel}:1: [adr-status] invalid ADR status '{status}' "
+                f"(valid: {', '.join(sorted(VALID_ADR_STATUSES))})"
             )
     return issues
 
@@ -444,20 +692,22 @@ def _reconstruct_cell(inline_tok: Token) -> str:
     return "".join(parts).strip()
 
 
-def parse_registered_diagnostics(diagnostics_text: str) -> Set[str]:
-    """Parse registered <namespace>/<slug> IDs under ## Error Registry or ## Diagnostic Registry."""
+def parse_registry_layers(
+    diagnostics_text: str, headings: Set[str]
+) -> Dict[str, str]:
+    """Parse | `namespace/slug` | layer | ... | rows under matching ## headings."""
     tokens, _ = parse_markdown(diagnostics_text)
-    diags: Set[str] = set()
+    layers: Dict[str, str] = {}
     in_section = False
     in_tbody = False
-    expect_first_cell = False
+    row_cells: Optional[List[str]] = None
 
     idx = 0
     while idx < len(tokens):
         tok = tokens[idx]
         if tok.type == "heading_open" and tok.tag == "h2" and idx + 1 < len(tokens):
             heading_text = _inline_text(tokens[idx + 1], include_code=True).strip()
-            in_section = heading_text in {"Error Registry", "Diagnostic Registry"}
+            in_section = heading_text in headings
             idx += 2
             continue
         if in_section:
@@ -466,25 +716,146 @@ def parse_registered_diagnostics(diagnostics_text: str) -> Set[str]:
             elif tok.type == "tbody_close":
                 in_tbody = False
             elif in_tbody and tok.type == "tr_open":
-                expect_first_cell = True
+                row_cells = []
             elif in_tbody and tok.type == "tr_close":
-                expect_first_cell = False
+                if row_cells and len(row_cells) >= 2:
+                    raw_id, layer = row_cells[0], row_cells[1]
+                    if (
+                        raw_id.startswith("`")
+                        and raw_id.endswith("`")
+                        and len(raw_id) > 2
+                    ):
+                        diag_id = raw_id[1:-1]
+                        if DIAG_ID_RE.match(diag_id):
+                            layers[diag_id] = layer
+                row_cells = None
             elif (
                 in_tbody
-                and expect_first_cell
+                and row_cells is not None
                 and tok.type == "td_open"
                 and idx + 1 < len(tokens)
             ):
                 cell_tok = tokens[idx + 1]
-                expect_first_cell = False
                 if cell_tok.type == "inline":
-                    raw = _inline_text(cell_tok, include_code=True).strip()
-                    if DIAG_ID_RE.match(raw):
-                        diags.add(raw)
+                    row_cells.append(_reconstruct_cell(cell_tok))
                     idx += 2
                     continue
         idx += 1
-    return diags
+    return layers
+
+
+def parse_registered_diagnostics(diagnostics_text: str) -> Set[str]:
+    """Parse registered <namespace>/<slug> IDs under ## Error Registry or ## Diagnostic Registry."""
+    return set(
+        parse_registry_layers(diagnostics_text, ERROR_REGISTRY_HEADINGS).keys()
+    )
+
+
+def parse_registered_traps(diagnostics_text: str) -> Set[str]:
+    """Parse registered <namespace>/<slug> trap IDs under ## Trap Registry."""
+    return set(
+        parse_registry_layers(diagnostics_text, TRAP_REGISTRY_HEADINGS).keys()
+    )
+
+
+def check_diagnostics_registry(
+    files_by_rel: Dict[str, str],
+    tokens_by_rel: Optional[Dict[str, List[Token]]] = None,
+) -> List[str]:
+    """Validate ## Error Registry, ## Diagnostic Registry, and ## Trap Registry rows strictly."""
+    if "spec/diagnostics.md" not in files_by_rel:
+        return []
+    diagnostics_text = files_by_rel["spec/diagnostics.md"]
+    if tokens_by_rel is not None and "spec/diagnostics.md" in tokens_by_rel:
+        tokens = tokens_by_rel["spec/diagnostics.md"]
+    else:
+        tokens, _ = parse_markdown(diagnostics_text)
+
+    issues: List[str] = []
+    seen_ids: Dict[str, Tuple[str, int]] = {}
+    valid_by_heading: Dict[str, Set[str]] = {
+        "Error Registry": VALID_ERROR_LAYERS,
+        "Diagnostic Registry": VALID_ERROR_LAYERS,
+        "Trap Registry": VALID_TRAP_LAYERS,
+    }
+    in_section: Optional[str] = None
+    in_tbody = False
+    row_line = 1
+    row_cells: Optional[List[str]] = None
+
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx]
+        if tok.type == "heading_open" and tok.tag == "h2" and idx + 1 < len(tokens):
+            heading_text = _inline_text(tokens[idx + 1], include_code=True).strip()
+            in_section = heading_text if heading_text in valid_by_heading else None
+            idx += 2
+            continue
+        if in_section is not None:
+            if tok.type == "tbody_open":
+                in_tbody = True
+            elif tok.type == "tbody_close":
+                in_tbody = False
+            elif in_tbody and tok.type == "tr_open":
+                row_cells = []
+                row_line = (tok.map[0] + 1) if tok.map else 1
+            elif in_tbody and tok.type == "tr_close":
+                if row_cells is not None:
+                    non_empty = [c for c in row_cells if c]
+                    if len(row_cells) < 2 or (len(non_empty) == 1 and not row_cells[1]):
+                        issues.append(
+                            f"spec/diagnostics.md:{row_line}: [diagnostics-registry] "
+                            "malformed table row (missing layer column)"
+                        )
+                    elif row_cells:
+                        raw_id, layer = row_cells[0], row_cells[1]
+                        if not (
+                            raw_id.startswith("`")
+                            and raw_id.endswith("`")
+                            and len(raw_id) > 2
+                        ):
+                            issues.append(
+                                f"spec/diagnostics.md:{row_line}: [diagnostics-registry] "
+                                f"malformed diagnostic ID '{raw_id}' (must be wrapped in backticks)"
+                            )
+                            diag_id = raw_id.strip("`").strip()
+                        else:
+                            diag_id = raw_id[1:-1]
+                            if not DIAG_ID_RE.match(diag_id):
+                                issues.append(
+                                    f"spec/diagnostics.md:{row_line}: [diagnostics-registry] "
+                                    f"malformed diagnostic ID '{raw_id}' (expected <namespace>/<slug>)"
+                                )
+                            elif diag_id in seen_ids:
+                                prev_sec, prev_line = seen_ids[diag_id]
+                                issues.append(
+                                    f"spec/diagnostics.md:{row_line}: [diagnostics-registry] "
+                                    f"duplicate diagnostic '{diag_id}' "
+                                    f"(already in ## {prev_sec} at line {prev_line})"
+                                )
+                            else:
+                                seen_ids[diag_id] = (in_section, row_line)
+                        valid_layers = valid_by_heading[in_section]
+                        if layer not in valid_layers:
+                            expected = " or ".join(sorted(valid_layers))
+                            issues.append(
+                                f"spec/diagnostics.md:{row_line}: [diagnostics-registry] "
+                                f"invalid layer '{layer}' for '{diag_id}' (expected {expected})"
+                            )
+                row_cells = None
+            elif (
+                in_tbody
+                and row_cells is not None
+                and tok.type == "td_open"
+                and idx + 1 < len(tokens)
+            ):
+                cell_tok = tokens[idx + 1]
+                if cell_tok.type == "inline":
+                    row_cells.append(_reconstruct_cell(cell_tok))
+                    idx += 2
+                    continue
+        idx += 1
+    return issues
 
 
 def check_no_amendment_filenames(paths: Iterable[str]) -> List[str]:
@@ -682,6 +1053,8 @@ def check_rule_ids(
                 )
 
     for rel in sorted(files_by_rel):
+        if _is_adr_md(rel):
+            continue
         is_spec = _is_spec_md(rel)
         for tok in _tokens(rel):
             if tok.type != "inline":
@@ -749,14 +1122,23 @@ def check_diagnostics(
 ) -> List[str]:
     """Enforce namespaced diagnostic IDs, ban legacy E0xxx, and require spec/diagnostics.md for castle/*."""
     has_diag_file = "spec/diagnostics.md" in files_by_rel
-    registered = (
+    registered_errors = (
         parse_registered_diagnostics(files_by_rel["spec/diagnostics.md"])
+        if has_diag_file
+        else set()
+    )
+    registered_traps = (
+        parse_registered_traps(files_by_rel["spec/diagnostics.md"])
         if has_diag_file
         else set()
     )
     issues: List[str] = []
 
-    def _check_diag_id(rel: str, lineno: int, raw_inner: str) -> None:
+    def _check_diag_id(
+        rel: str, lineno: int, kind: str, raw_inner: str
+    ) -> None:
+        if raw_inner.startswith("<") and raw_inner.endswith(">"):
+            return
         if not DIAG_ID_RE.match(raw_inner):
             issues.append(
                 f"{rel}:{lineno}: [error-code] invalid diagnostic ID '{raw_inner}'; "
@@ -770,7 +1152,13 @@ def check_diagnostics(
                 f"{rel}:{lineno}: [error-code] diagnostic '{raw_inner}' requires "
                 "spec/diagnostics.md (missing diagnostic registry)"
             )
-        elif raw_inner not in registered:
+        elif kind == "trap":
+            if raw_inner not in registered_traps:
+                issues.append(
+                    f"{rel}:{lineno}: [error-code] unregistered trap '{raw_inner}' "
+                    "(add to spec/diagnostics.md ## Trap Registry)"
+                )
+        elif raw_inner not in registered_errors:
             issues.append(
                 f"{rel}:{lineno}: [error-code] unregistered diagnostic '{raw_inner}' "
                 "(add to spec/diagnostics.md)"
@@ -783,7 +1171,7 @@ def check_diagnostics(
                 "use <namespace>/<slug> (e.g. castle/undeclared-capability)"
             )
         for match in DIAG_BRACKET_RE.finditer(sample):
-            _check_diag_id(rel, lineno, match.group(1).strip())
+            _check_diag_id(rel, lineno, match.group(1), match.group(2).strip())
 
     for rel in sorted(files_by_rel):
         if not _is_scoped_md(rel):
@@ -805,7 +1193,7 @@ def check_diagnostics(
                         child.type == "link_open"
                         and i > 0
                         and children[i - 1].type == "text"
-                        and DIAG_PREFIX_RE.search(children[i - 1].content)
+                        and (m_pref := DIAG_PREFIX_RE.search(children[i - 1].content))
                     ):
                         link_line = cur_line
                         link_parts: List[str] = []
@@ -818,7 +1206,12 @@ def check_diagnostics(
                                 link_parts.append(" ")
                                 cur_line += 1
                             j += 1
-                        _check_diag_id(rel, link_line, "".join(link_parts).strip())
+                        _check_diag_id(
+                            rel,
+                            link_line,
+                            m_pref.group(1),
+                            "".join(link_parts).strip(),
+                        )
                         i = j + 1
                         continue
                     if child.type in ("softbreak", "hardbreak"):
@@ -862,12 +1255,14 @@ def check_castle_fences(
     registered_diags: Set[str],
     has_diagnostics_file: bool = True,
     tokens: Optional[List[Token]] = None,
+    registered_traps: Optional[Set[str]] = None,
 ) -> List[str]:
     """Require explicit castle:* fence tags in spec/, guide/, and skills/."""
     if not _is_scoped_md(rel):
         return []
     if tokens is None:
         tokens, _ = parse_markdown(text)
+    traps = registered_traps if registered_traps is not None else set()
     issues: List[str] = []
     for tok in tokens:
         if tok.type != "fence":
@@ -884,16 +1279,23 @@ def check_castle_fences(
             issues.append(
                 f"{rel}:{lineno}: [fence] untagged or invalid Castle fence '{info}'; "
                 "use castle:valid, castle:parse-only, castle:grammar, castle:pseudo, "
-                "or castle:error(<namespace>/<slug>)"
+                "castle:error(<namespace>/<slug>), or castle:trap(<namespace>/<slug>)"
             )
             continue
-        diag_id = match.group(1)
+        kind = match.group("kind")
+        diag_id = match.group("diag")
         if diag_id and diag_id.startswith("castle/"):
             if not has_diagnostics_file:
                 issues.append(
                     f"{rel}:{lineno}: [error-code] diagnostic '{diag_id}' in fence '{info}' "
                     "requires spec/diagnostics.md (missing diagnostic registry)"
                 )
+            elif kind == "trap":
+                if diag_id not in traps:
+                    issues.append(
+                        f"{rel}:{lineno}: [error-code] unregistered trap '{diag_id}' "
+                        f"in fence '{info}'"
+                    )
             elif diag_id not in registered_diags:
                 issues.append(
                     f"{rel}:{lineno}: [error-code] unregistered diagnostic '{diag_id}' "
@@ -1064,20 +1466,7 @@ def check_traceability(
             and not _is_readme_md(rel)
         ):
             status_match = ADR_STATUS_RE.search(files_by_rel[rel])
-            if not status_match:
-                issues.append(
-                    f"{rel}:1: [design-adr-trace] missing or malformed "
-                    "'- **Status:** `<status>`' header"
-                )
-                continue
-            status = status_match.group(1)
-            if status not in VALID_ADR_STATUSES:
-                issues.append(
-                    f"{rel}:1: [design-adr-trace] invalid ADR status '{status}' "
-                    f"(valid: {', '.join(sorted(VALID_ADR_STATUSES))})"
-                )
-                continue
-            if status != "accepted-compacted":
+            if not status_match or status_match.group(1) != "accepted-compacted":
                 continue
             has_design_link = any(
                 resolved in exact_files
@@ -1154,6 +1543,11 @@ def run_checks(root: Path) -> List[str]:
         if has_diag_file
         else set()
     )
+    registered_traps = (
+        parse_registered_traps(files_by_rel["spec/diagnostics.md"])
+        if has_diag_file
+        else set()
+    )
 
     issues: List[str] = []
     issues.extend(check_no_amendment_filenames(paths))
@@ -1163,13 +1557,22 @@ def run_checks(root: Path) -> List[str]:
         meta = parse_doc_meta(text)
         issues.extend(check_doc_meta(rel, text))
         issues.extend(check_anti_slop(rel, text, meta, tokens))
+        issues.extend(check_ghost_history(rel, text, tokens))
+        issues.extend(check_python_uv_commands(rel, text, tokens))
         issues.extend(check_unclosed_html_comments(rel, text, tokens))
         issues.extend(check_compacted_hygiene(rel, text, tokens))
         issues.extend(check_spec_vendor_neutrality(rel, text, tokens))
         issues.extend(check_glossary_synonyms(rel, text, banned, tokens))
         issues.extend(check_unclosed_fences(rel, text, tokens))
         issues.extend(
-            check_castle_fences(rel, text, registered_diags, has_diag_file, tokens)
+            check_castle_fences(
+                rel,
+                text,
+                registered_diags,
+                has_diag_file,
+                tokens,
+                registered_traps=registered_traps,
+            )
         )
         issues.extend(
             check_markdown_links(
@@ -1182,8 +1585,16 @@ def run_checks(root: Path) -> List[str]:
                 tokens=tokens,
             )
         )
+    for rel in paths:
+        if rel.startswith("scripts/") and rel.endswith(".py"):
+            issues.extend(
+                check_python_uv_commands(rel, (root / rel).read_text(encoding="utf-8"))
+            )
+    issues.extend(check_adr_statuses(files_by_rel))
     issues.extend(check_traceability(files_by_rel, exact_files, tokens_by_rel))
     issues.extend(check_rule_ids(files_by_rel, tokens_by_rel))
+    issues.extend(check_diagnostics_registry(files_by_rel, tokens_by_rel))
+    issues.extend(check_diagnostic_rule_alignment(files_by_rel, tokens_by_rel))
     issues.extend(check_diagnostics(files_by_rel, tokens_by_rel))
     return sorted(issues)
 

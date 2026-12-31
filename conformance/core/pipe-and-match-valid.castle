@@ -1,0 +1,30 @@
+// @scenario Pipe chain feeds into exhaustive match cleanly
+// @rule [fn.calls.3]
+// @rule [fn.match.2]
+// @stage run
+// @expect pass
+// @why Plain qualified calls chained with |> compose uniformly with exhaustive variant matching.
+
+variant Mood {
+  Quiet,
+  Loud,
+}
+
+pure fn normalize(raw: String): String {
+  raw
+    |> String.trim()
+    |> String.to_lower()
+}
+
+pure fn describe(mood: Mood, raw: String): String {
+  let clean = normalize(raw)
+  match mood {
+    .Quiet => clean
+    .Loud => String.to_upper(clean)
+  }
+}
+
+fn scenario(): Bool {
+  describe(mood: .Quiet, raw: "  Hi  ") == "hi"
+    && describe(mood: .Loud, raw: "  Hi  ") == "HI"
+}
