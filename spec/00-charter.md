@@ -86,14 +86,6 @@ Invocation termination (normal completion, error, trap, timeout, or
 cancellation) gives no implicit rollback, retry, atomicity, or durability for
 external effects.
 
-### Not a walled garden
-
-Castle components interoperate with Rust, C++, Python, JavaScript, and Go
-hosts through typed WIT interfaces, and existing codebases can adopt Castle
-one component at a time. Workspace modules and Castle dependencies follow the
-same capability contract: if a module reaches the network, the compiler
-surfaces it in the component's capability reach.
-
 ## Everyday Baseline
 
 ### Straightforward semantics
