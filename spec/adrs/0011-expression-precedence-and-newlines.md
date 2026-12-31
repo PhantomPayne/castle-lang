@@ -7,8 +7,8 @@
 ## One Decision
 
 Castle ranks `|>` above `or`, `or` above non-associative comparisons and `is`
-(`error[comparison-chain]`), and both above `&&`/`||`; narrows
-`error[or-pipe-precedence]` to reject only `|>` to the right of `or`; uses
+(`error[castle/comparison-chain]`), and both above `&&`/`||`; narrows
+`error[castle/or-pipe-precedence]` to reject only `|>` to the right of `or`; uses
 next-token newline continuation that never continues on `-`, `(`, `[`, `.`, or
 `{`; keeps `else` on the same line as `}`; and requires parentheses for
 `if`/`match` binary operands and record literals in `if`/`match`/`guard` heads.
@@ -33,10 +33,10 @@ conditions. Left-associative comparisons permit nonsensical chains such as
    4. `+`, `-` (left)
    5. `|>` (left)
    6. `or` (right; `|>` to the right of `or` without parens fails with
-      `error[or-pipe-precedence]`, while `m |> Map.get(key: "k") or "x"` is
+      `error[castle/or-pipe-precedence]`, while `m |> Map.get(key: "k") or "x"` is
       valid)
    7. `<`, `<=`, `>`, `>=`, `==`, `!=`, `is` (non-associative; chaining fails
-      with `error[comparison-chain]`)
+      with `error[castle/comparison-chain]`)
    8. `&&` (left)
    9. `||` (left)
 2. **Newline continuation:** a newline ends a statement after any token that
@@ -44,7 +44,7 @@ conditions. Left-associative comparisons permit nonsensical chains such as
    lines) is a continuing operator (`?.`, `|>`, `or`, `&&`, `||`, `is`, `==`,
    `!=`, `<`, `<=`, `>`, `>=`, `+`, `*`, `/`). Lines starting with `-`, `(`,
    `[`, `.`, or `{` never continue — including inside `()` and `[]` (so
-   `[1\n -1]` fails with `error[syntax-error]`, never `[0]`).
+   `[1\n -1]` fails with `error[castle/syntax-error]`, never `[0]`).
 3. **Braces and heads:** `else` must sit on the same line as the closing `}` of
    the `then` block. `if` and `match` used as binary operands require
    parentheses, and record literals in `if`/`match`/`guard` heads require
@@ -69,10 +69,10 @@ conditions. Left-associative comparisons permit nonsensical chains such as
    `spec/adrs/0006-option-builtin-variant.md`, `spec/diagnostics.md`, and
    `conformance/core/`.
 3. **Status & dependencies:** settled and compacted into `spec/core/01-values.md`.
-4. **Failure modes:** chained comparisons fail with `error[comparison-chain]`;
-   `|>` right of `or` fails with `error[or-pipe-precedence]`; ambiguous
-   line-leading `.` fails with `error[ambiguous-leading-dot]`; other malformed
-   continuations fail with `error[syntax-error]`.
+4. **Failure modes:** chained comparisons fail with `error[castle/comparison-chain]`;
+   `|>` right of `or` fails with `error[castle/or-pipe-precedence]`; ambiguous
+   line-leading `.` fails with `error[castle/ambiguous-leading-dot]`; other malformed
+   continuations fail with `error[castle/syntax-error]`.
 5. **Executable falsifier:** `conformance/core/or-precedence-valid.castle` and
    `conformance/core/comparison-chain-error.castle`.
 6. **Surface visibility:** deterministic, unambiguous parse trees without
@@ -86,7 +86,7 @@ and introduce no new authority or runtime surface.
 ## Consequences & Deletions
 
 - Reorders precedence in `spec/core/01-values.md` and narrows
-  `error[or-pipe-precedence]` in `spec/adrs/0006-option-builtin-variant.md`.
+  `error[castle/or-pipe-precedence]` in `spec/adrs/0006-option-builtin-variant.md`.
 - Avoids silent `or`/`&&` short-circuit bugs and accidental `[1\n -1]` parsing.
 - Accepted costs: `if`/`match` as binary operands and record literals in
   `if`/`match`/`guard` heads require parentheses; `!(x is .Some)` requires

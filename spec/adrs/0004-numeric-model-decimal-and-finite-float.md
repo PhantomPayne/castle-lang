@@ -26,8 +26,8 @@ total structural equality relation across all data types.
 ## Decision
 
 1. **`Int` (signed 64-bit):** `+`, `-`, `*`, `/`, and unary `-` trap on
-   overflow (`trap[integer-overflow]`, including negating the minimum value)
-   and division by zero (`trap[divide-by-zero]`). `Int.rem` also traps on a
+   overflow (`trap[castle/integer-overflow]`, including negating the minimum value)
+   and division by zero (`trap[castle/divide-by-zero]`). `Int.rem` also traps on a
    zero divisor (`Int.rem(dividend: Int.MIN, divisor: -1)` returns `0`). Explicit
    `Int.checked_*` (including `Int.checked_rem`), `Int.wrapping_*`, and
    `Int.saturating_*` handle non-trapping arithmetic.
@@ -36,20 +36,20 @@ total structural equality relation across all data types.
    (34 significant digits, exponent −6143 to +6144). Scale is unobservable
    (`1.0 == 1.00`, normalized display; use a named formatter for fixed-scale
    strings such as `"19.90"`). `+`, `-`, and `*` are exact or trap
-   (`trap[decimal-overflow]`, `trap[decimal-precision-loss]`). Bare `/` is a
-   compile error (`error[decimal-bare-division]`); callers use
+   (`trap[castle/decimal-overflow]`, `trap[castle/decimal-precision-loss]`). Bare `/` is a
+   compile error (`error[castle/decimal-bare-division]`); callers use
    `Decimal.div(dividend: ..., divisor: ..., scale: ..., rounding: ...)` (with
    the `Rounding` variant) and `Decimal.mul_round` for bounded rounding between
    steps.
 3. **`Float` (opt-in finite `f64`):** Written literals carry the `f` suffix
    (`1.5f`, `1e3f`). `-0.0` canonicalizes to `+0.0`. Any operation producing
-   `NaN` or `±Inf` traps (`trap[non-finite-float]`). Every inbound WIT `f64`
+   `NaN` or `±Inf` traps (`trap[castle/non-finite-float]`). Every inbound WIT `f64`
    value — including values nested inside records, variants, and collections —
-   is validated at the component boundary (`trap[invalid-wit-float]` if
+   is validated at the component boundary (`trap[castle/invalid-wit-float]` if
    non-finite) and canonicalizes `-0.0` to `+0.0`.
 4. **No implicit conversions:** Mixing `Int`, `Decimal`, and `Float` in an
    operator or argument position fails compilation
-   (`error[implicit-numeric-conversion]`); write `price * 2.0` or
+   (`error[castle/implicit-numeric-conversion]`); write `price * 2.0` or
    `price * Decimal.from_int(quantity)`. Explicit conversions are
    `Decimal.from_int`, `Float.from_int`, `Float.from_decimal`, and
    `Int.from_decimal_trunc`.

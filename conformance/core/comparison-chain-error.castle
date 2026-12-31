@@ -1,7 +1,7 @@
 // @scenario Chained comparison operators without parentheses are rejected
 // @rule [values.operators.1]
 // @stage parse
-// @expect fail:comparison-chain
+// @expect fail:castle/comparison-chain
 // @hint (a == b) == true
 // @why Non-associative comparisons prevent misleading chains such as a == b == true.
 

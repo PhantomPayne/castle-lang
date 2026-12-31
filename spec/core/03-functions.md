@@ -17,11 +17,11 @@ narrowing. Rationale lives in
   parameter list (no default or variadic parameters). Every parameter has a
   name and type, and every declaration specifies an explicit return type,
   including `: Void`; omitting the return type fails with
-  `error[return-type-required]`. Overloading is forbidden (one name, one
-  signature; duplicate names fail with `error[duplicate-declaration]`).
+  `error[castle/return-type-required]`. Overloading is forbidden (one name, one
+  signature; duplicate names fail with `error[castle/duplicate-declaration]`).
   Declaration casing is strict: types, variant cases, and type parameters use
   `Upper`; functions, fields, and locals use `lower`; built-in constants use
-  `UPPER_CASE` (`error[invalid-identifier-casing]`). Generic declarations
+  `UPPER_CASE` (`error[castle/invalid-identifier-casing]`). Generic declarations
   accept unbounded data-type parameters (`fn first<T>(xs: List<T>): Option<T>`,
   constrained by [types.data.1]).
 
@@ -34,7 +34,7 @@ pure fn first_or_zero(xs: List<Int>): Int {
 - **[fn.decl.2]** A `pure fn` cannot reach any capability or let any raised
   error escape, checked transitively at its definition. Calling a capability,
   calling a non-`pure` function parameter, or letting a raised error escape
-  fails at the `pure fn` declaration with `error[pure-function-violation]`.
+  fails at the `pure fn` declaration with `error[castle/pure-function-violation]`.
 
 ## Named Functions Only
 
@@ -43,7 +43,7 @@ pure fn first_or_zero(xs: List<Int>): Int {
   closures, trailing block parameters, returning functions, storing functions
   in records/variants/collections/`let` bindings, or instantiating a generic
   type parameter with a function type all fail with
-  `error[function-value-escape]`.
+  `error[castle/function-value-escape]`.
 
   A function parameter may be forwarded whole to another call, and qualified
   functions (such as `String.trim`) may be passed as function arguments.
@@ -77,10 +77,10 @@ pure fn big_totals(totals: List<Decimal>, floor: Decimal): List<Decimal> {
   `self` receiver parameter, and no extension methods (`drawbridge impl`
   remains the composition-root syntax). Writing method-call syntax, a
   type-attached `impl` block, or a `self` receiver fails with
-  `error[method-syntax-unsupported]`. Calls are direct (`f(...)`) or qualified
+  `error[castle/method-syntax-unsupported]`. Calls are direct (`f(...)`) or qualified
   (`Name.lower(...)`, reserved in core for built-in namespaces and
   capabilities). Unresolved identifiers or qualified names fail with
-  `error[unresolved-name]`.
+  `error[castle/unresolved-name]`.
 
   Call-argument labeling is governed by the callee's **declared parameter
   count** (counting any piped argument):
@@ -92,10 +92,10 @@ pure fn big_totals(totals: List<Decimal>, floor: Decimal): List<Decimal> {
 
   Wrong argument count, missing/forbidden/unknown/duplicate/out-of-order
   labels, re-binding parameter 0 in a pipe, or piping into a 0-parameter
-  function fail with `error[call-argument-error]`. Qualified casing is strict:
+  function fail with `error[castle/call-argument-error]`. Qualified casing is strict:
   `Name.lower` names a function or capability operation, `Name.Upper` names a
   variant case constructor, and `Name.UPPER_CASE` names a built-in constant
-  (such as `Int.MIN`); violations fail with `error[invalid-identifier-casing]`.
+  (such as `Int.MIN`); violations fail with `error[castle/invalid-identifier-casing]`.
 
 - **[fn.calls.2]** The pipe operator `x |> f(...)` evaluates `x` first, binds
   `x` to parameter 0 (never the first unfilled parameter), and validates the
@@ -103,7 +103,7 @@ pure fn big_totals(totals: List<Decimal>, floor: Decimal): List<Decimal> {
   For 2+-parameter functions, every remaining argument inside `(...)` stays
   labeled (`xs |> List.get(index: 0)`). The right-hand side must be a function
   call (`x |> f()`, never bare `x |> f`); non-call targets, variant cases, and
-  `newtype` constructors fail with `error[invalid-pipe-target]`.
+  `newtype` constructors fail with `error[castle/invalid-pipe-target]`.
 
 ```castle:valid
 pure fn normalize(raw: String): String {
@@ -121,14 +121,14 @@ pure fn normalize(raw: String): String {
   `let raw = String.trim(raw)` is valid). Local bindings are immutable
   (`let x = expr` or `let x: T = expr`). Rebinding a local name within the
   same block is permitted; shadowing a local from an enclosing block or a
-  top-level function fails with `error[local-shadow-cross-block]`. Discarding a
-  non-`Void`, non-`Never` expression result fails with `error[unused-value]`;
+  top-level function fails with `error[castle/local-shadow-cross-block]`. Discarding a
+  non-`Void`, non-`Never` expression result fails with `error[castle/unused-value]`;
   write `let _ = expr` to discard explicitly.
 
   Type inference is strictly local (no call-site `<T>` syntax): an
   expression's type comes from its syntax, operands, and expected type — never
   from later statements. Unsolved type parameters fail with
-  `error[type-annotation-required]`. Arguments needing an expected type (`[]`,
+  `error[castle/type-annotation-required]`. Arguments needing an expected type (`[]`,
   `.None`) solve after concrete arguments (`List.push(items: [], value: 1)`).
   Without an expected type, `if`/`match` branches and list literals take it
   from the first complete member. `==` and `!=` propagate expected types
@@ -138,7 +138,7 @@ pure fn normalize(raw: String): String {
 ## Branching (`if` / `else`)
 
 - **[fn.branch.1]** Conditions in `if` must have type `Bool`
-  (`error[type-mismatch]` otherwise). An `if` used as a value requires an
+  (`error[castle/type-mismatch]` otherwise). An `if` used as a value requires an
   `else` branch whose type matches the `then` branch. An `if` without `else`
   is allowed only in statement position and has type `Void`.
 
@@ -146,23 +146,23 @@ pure fn normalize(raw: String): String {
 
 - **[fn.match.1]** `match` inspects a value against ordered arms whose result
   expressions must share one type. `match` on a record, collection, `newtype`,
-  `Bytes`, or `Void` fails with `error[invalid-match-target]`. Patterns are
+  `Bytes`, or `Void` fails with `error[castle/invalid-match-target]`. Patterns are
   **flat** (no nested patterns), **bind** names (never comparing against
   existing locals), and may not shadow an enclosing block's local or top-level
-  function (`error[local-shadow-cross-block]`). Bare `.Case` matches any
+  function (`error[castle/local-shadow-cross-block]`). Bare `.Case` matches any
   payload. Single-field parenthesized patterns take no label (`.Some(v)`,
   `.Authorized(_)`); multi-field parenthesized patterns list every field by
   label or name-binding shorthand (`.Captured(payment_id, amount)`). Or-patterns
   (`.A | .B => ...`) bind nothing.
 
   - **Closed domains** (`variant`, `Option<T>`, `Bool`) require every case to
-    be covered; omitting a case fails with `error[missing-match-arm]`. A
+    be covered; omitting a case fails with `error[castle/missing-match-arm]`. A
     catch-all top-level arm — `else => ...`, `_ => ...`, or a bare binding
-    `other => ...` — on a closed domain fails with `error[closed-domain-else]`.
+    `other => ...` — on a closed domain fails with `error[castle/closed-domain-else]`.
   - **Open domains** (`Int`, `Decimal`, `Float`, `String`) match literal
-    patterns and require a final `else => ...` arm (`error[missing-match-arm]`
+    patterns and require a final `else => ...` arm (`error[castle/missing-match-arm]`
     otherwise).
-  - Duplicate or shadowed arms fail with `error[unreachable-arm]`.
+  - Duplicate or shadowed arms fail with `error[castle/unreachable-arm]`.
 
 ```castle:valid
 variant Payment {
@@ -196,7 +196,7 @@ pure fn status_label(p: Payment): String {
   - **Restriction on binders:** `expr is .Case(...)` with binders is permitted
     only as a positive `&&` conjunct of an `if` (or future `guard`) condition.
     Placing it under `!`, under `||`, or in a stored `Bool` fails with
-    `error[invalid-narrowing]`.
+    `error[castle/invalid-narrowing]`.
   - **No negative narrowing:** failed `is` tests narrow nothing in `else`
     branches or after `!`.
   - **Diff visibility:** compiler facts record every `is` and `==` test on a

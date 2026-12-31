@@ -1,7 +1,7 @@
 // @scenario Discarding a non-Void expression result without let _ is rejected
 // @rule [fn.bindings.1]
 // @stage check
-// @expect fail:unused-value
+// @expect fail:castle/unused-value
 // @hint let _ = List.push(items: items, value: 1)
 // @why Silent discards turn pure immutable updates into accidental no-ops.
 

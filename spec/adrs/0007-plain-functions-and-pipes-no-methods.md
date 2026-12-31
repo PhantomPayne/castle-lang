@@ -28,12 +28,12 @@ uniformly.
 
 1. **No methods:** Type-attached `impl` blocks, dot-method calls (`x.m()`),
    `self` receiver parameters, and extension methods are forbidden
-   (`error[method-syntax-unsupported]`). (`drawbridge impl` remains the
+   (`error[castle/method-syntax-unsupported]`). (`drawbridge impl` remains the
    composition-root syntax.)
 2. **One uniform pipe operator (`|>`):** `x |> f(...)` evaluates `x` first,
    binds `x` to parameter 0, and validates the remaining arguments against
    `f`'s remaining parameters under ADR 0010. The right-hand side must be a
-   call (`x |> f()`, never bare `x |> f` — `error[invalid-pipe-target]`).
+   call (`x |> f()`, never bare `x |> f` — `error[castle/invalid-pipe-target]`).
    Variant cases and `newtype` constructors are not functions and cannot
    appear as pipe targets.
 3. **Strict meaning of `.`:**
@@ -75,9 +75,9 @@ uniformly.
 3. **Status & dependencies:** settled and compacted into
    `spec/core/03-functions.md` and `README.md`.
 4. **Failure modes:** method syntax fails with
-   `error[method-syntax-unsupported]`; bare non-call pipe targets fail with
-   `error[invalid-pipe-target]`; ambiguous line-leading `.` fails with
-   `error[ambiguous-leading-dot]`.
+   `error[castle/method-syntax-unsupported]`; bare non-call pipe targets fail with
+   `error[castle/invalid-pipe-target]`; ambiguous line-leading `.` fails with
+   `error[castle/ambiguous-leading-dot]`.
 5. **Executable falsifier:** `conformance/core/method-call-error.castle`
    rejecting `items.len()`, and `conformance/core/pipe-and-match-valid.castle`
    executing `|>` chains.

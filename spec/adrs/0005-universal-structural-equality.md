@@ -28,7 +28,7 @@ and formatting relation.
    `List<T>`, `Map<K, V>`, `Set<T>`, `record`, `variant`, and `newtype` over
    data types (so future stdlib nominal value types such as `Date`, `Instant`,
    and `Duration` automatically participate). Unbounded generic type
-   parameters require data-type arguments (`error[non-data-type-arg]`),
+   parameters require data-type arguments (`error[castle/non-data-type-arg]`),
    keeping future WIT resources/handles outside `==`.
 2. **Universal `==` / `!=`:** Compares values structurally by type and field
    values. `Decimal` compares normalized values (`1.0 == 1.00`), `Float`
@@ -70,7 +70,7 @@ and formatting relation.
    ADR 0004.
 4. **Failure modes:** instantiating an unbounded data-type parameter with a
    non-data type (such as a future WIT resource) fails at compile time with
-   `error[non-data-type-arg]`.
+   `error[castle/non-data-type-arg]`.
 5. **Executable falsifier:** conformance tests covering structural equality
    across records, variants, normalized `Decimal`, canonicalized `Float`,
    order-insensitive `Map`/`Set` equality, and `non-data-type-arg` rejection

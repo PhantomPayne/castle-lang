@@ -1,7 +1,7 @@
 // @scenario Labeling the single argument of a 1-parameter function is rejected
 // @rule [fn.calls.1]
 // @stage check
-// @expect fail:call-argument-error
+// @expect fail:castle/call-argument-error
 // @hint String.trim(raw)
 // @why Unary calls take a single positional argument with no label so there is one canonical spelling.
 

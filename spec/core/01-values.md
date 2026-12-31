@@ -17,7 +17,7 @@ interpolation, operator precedence, and newline rules. Rationale lives in
   `requests`, `provides`, `export`, `import`). Numeric literals permit `_`
   digit separators (`1_000`). Fractional literals require digits on both sides
   of `.` (`0.5`, not `.5`; `1.0f`, not `1f`). Malformed tokens or keyword
-  misuse fail with `error[syntax-error]`.
+  misuse fail with `error[castle/syntax-error]`.
 
 ## Primitives
 
@@ -25,9 +25,9 @@ interpolation, operator precedence, and newline rules. Rationale lives in
   `Int`, `Decimal`, `Float`, `String`, `Bytes`, `Void`, and `Never`. There are
   no tuples, no `Char` type, and no implicit conversions between numeric types.
   Mixing `Int`, `Decimal`, and `Float` in an operator or argument position
-  fails with `error[implicit-numeric-conversion]`. Explicit conversions are
+  fails with `error[castle/implicit-numeric-conversion]`. Explicit conversions are
   `Decimal.from_int`, `Float.from_int`, `Float.from_decimal`, and
-  `Int.from_decimal_trunc` (trapping with `trap[integer-overflow]` if out of
+  `Int.from_decimal_trunc` (trapping with `trap[castle/integer-overflow]` if out of
   `Int` range).
 
 ```castle:valid
@@ -38,11 +38,11 @@ fn line_total(price: Decimal, quantity: Int): Decimal {
 
 - **[values.primitives.2]** **`Int`** is a signed 64-bit integer mapping 1-to-1
   to WIT `s64`. Literals outside `-9223372036854775808` to
-  `9223372036854775807` fail with `error[integer-literal-out-of-range]`; write
+  `9223372036854775807` fail with `error[castle/integer-literal-out-of-range]`; write
   the minimum value as `Int.MIN` or `-9223372036854775808` (parsed as a single
   negated literal). Arithmetic (`+`, `-`, `*`, `/`, and unary `-`) traps on
-  overflow (`trap[integer-overflow]`, including `-Int.MIN`) and division by
-  zero (`trap[divide-by-zero]`). Integer division truncates toward zero.
+  overflow (`trap[castle/integer-overflow]`, including `-Int.MIN`) and division by
+  zero (`trap[castle/divide-by-zero]`). Integer division truncates toward zero.
   `Int.rem(dividend: ..., divisor: ...)` also traps on a zero divisor
   (`Int.rem(dividend: Int.MIN, divisor: -1)` returns `0`). Non-trapping
   arithmetic uses labeled helpers such as
@@ -56,32 +56,32 @@ fn line_total(price: Decimal, quantity: Int): Decimal {
   and scientific literals without an `f` suffix (`19.99`, `1e3`). Values are
   bounded to IEEE `decimal128` limits: **34 significant digits** and exponent
   range **−6143 to +6144** (out-of-range literals fail with
-  `error[decimal-literal-out-of-range]`). Scale is unobservable:
+  `error[castle/decimal-literal-out-of-range]`). Scale is unobservable:
   `1.0 == 1.00`, equality and display use normalized form, and fixed-scale
   display strings (such as `"19.90"`) use a named formatter. `+`, `-`, and `*`
-  are exact or trap with `trap[decimal-overflow]` (exponent out of range) or
-  `trap[decimal-precision-loss]` (more than 34 significant digits required).
-  Bare `/` on `Decimal` is `error[decimal-bare-division]`. Division and
+  are exact or trap with `trap[castle/decimal-overflow]` (exponent out of range) or
+  `trap[castle/decimal-precision-loss]` (more than 34 significant digits required).
+  Bare `/` on `Decimal` is `error[castle/decimal-bare-division]`. Division and
   rounded multiplication take the built-in `Rounding` variant
   (`variant Rounding { HalfEven, HalfUp, HalfDown, Up, Down, Floor, Ceiling }`):
   `Decimal.div(dividend: ..., divisor: ..., scale: ..., rounding: ...)`
-  (trapping on zero divisor with `trap[divide-by-zero]`) and
+  (trapping on zero divisor with `trap[castle/divide-by-zero]`) and
   `Decimal.mul_round(left: ..., right: ..., scale: ..., rounding: ...)`. Both
-  helpers accept any `Int` `scale` and trap with `trap[decimal-precision-loss]`
+  helpers accept any `Int` `scale` and trap with `trap[castle/decimal-precision-loss]`
   if the rounded result at that `scale` requires more than 34 significant
-  digits, or `trap[decimal-overflow]` if its exponent exceeds −6143 to +6144.
+  digits, or `trap[castle/decimal-overflow]` if its exponent exceeds −6143 to +6144.
   Because WIT has no native decimal type, `Decimal` crosses WIT boundaries
   using a standard Castle WIT encoding defined in the future WIT interop
   chapter.
 
 - **[values.primitives.4]** **`Float`** is an opt-in finite IEEE-754 64-bit
   floating-point type mapping to WIT `f64`, written with an `f` suffix (`1.5f`,
-  `1e3f`; overflowing literals fail with `error[float-literal-out-of-range]`).
+  `1e3f`; overflowing literals fail with `error[castle/float-literal-out-of-range]`).
   Negative zero (`-0.0f`) canonicalizes to `+0.0f` on every literal and
   operation. Any operation producing `NaN` or `±Inf` traps with
-  `trap[non-finite-float]`. Every inbound WIT `f64` value — including values
+  `trap[castle/non-finite-float]`. Every inbound WIT `f64` value — including values
   nested inside records, variants, and collections — is validated at the
-  component boundary (trapping with `trap[invalid-wit-float]` if non-finite)
+  component boundary (trapping with `trap[castle/invalid-wit-float]` if non-finite)
   and canonicalizes `-0.0` to `+0.0`.
 
 - **[values.primitives.5]** **`String`** is an immutable sequence of valid
@@ -124,7 +124,7 @@ fn order_query(min_total: Decimal): String {
   `${...}`. Only a closed set of printable types may be interpolated: `String`,
   `Int`, `Decimal` (normalized), `Float` (shortest round-trip decimal), and
   `Bool`. Interpolating a `newtype`, `Option`, `Bytes`, `Void`, `record`,
-  `variant`, or bare type parameter fails with `error[invalid-interpolation]`.
+  `variant`, or bare type parameter fails with `error[castle/invalid-interpolation]`.
 
 ## Operators & Precedence
 
@@ -144,13 +144,13 @@ fn order_query(min_total: Decimal): String {
 | 9 (loosest) | `\|\|` | left | `Bool` only; short-circuiting |
 
   Chaining comparisons or `is` without parentheses fails with
-  `error[comparison-chain]`. Applying an operator to unsupported operand types
-  fails with `error[invalid-operator-type]`. Conditions in `if` must have type
+  `error[castle/comparison-chain]`. Applying an operator to unsupported operand types
+  fails with `error[castle/invalid-operator-type]`. Conditions in `if` must have type
   `Bool`; there is no truthiness. Placing `|>` to the right of `or` in the same
-  chain without parentheses fails with `error[or-pipe-precedence]`, while
+  chain without parentheses fails with `error[castle/or-pipe-precedence]`, while
   `m |> Map.get(key: "k") or "x"` is valid.
 
-```castle:error(or-pipe-precedence)
+```castle:error(castle/or-pipe-precedence)
 fn label(name: Option<String>): String {
   name or "anon" |> String.trim()
 }
@@ -166,8 +166,8 @@ fn label(name: Option<String>): String {
   lines) is a continuing operator (`?.`, `|>`, `or`, `&&`, `||`, `is`, `==`,
   `!=`, `<`, `<=`, `>`, `>=`, `+`, `*`, `/`). Lines starting with `-`, `(`,
   `[`, `.`, or `{` never continue — including inside `()` and `[]` (so
-  `[1\n -1]` fails with `error[syntax-error]`, never `[0]`). A malformed
-  line-leading `.` fails with `error[ambiguous-leading-dot]`. `else` must sit
+  `[1\n -1]` fails with `error[castle/syntax-error]`, never `[0]`). A malformed
+  line-leading `.` fails with `error[castle/ambiguous-leading-dot]`. `else` must sit
   on the same line as the closing `}` of the `then` block. `if` and `match` as
   binary operands require parentheses, and record literals in
   `if`/`match`/`guard` heads require parentheses.

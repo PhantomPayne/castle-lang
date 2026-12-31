@@ -1,7 +1,7 @@
 // @scenario Catch-all else arm in match over a closed variant is rejected
 // @rule [fn.match.1]
 // @stage check
-// @expect fail:closed-domain-else
+// @expect fail:castle/closed-domain-else
 // @hint list every Payment case explicitly
 // @why Catch-all branches in match silently swallow newly added variant cases.
 

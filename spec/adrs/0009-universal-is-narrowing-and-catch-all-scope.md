@@ -37,7 +37,7 @@ on boolean `if` branches.
    payload fields (`order.payment.auth_id`, or `opt.value` on `Option`).
 3. **Restricted `is .Case(v)` payload binding:** Permitted only as a positive
    `&&` conjunct in an `if` (or future `guard`) condition. Rejected under `!`,
-   under `||`, or in a stored `Bool` (`error[invalid-narrowing]`). Patterns
+   under `||`, or in a stored `Bool` (`error[castle/invalid-narrowing]`). Patterns
    always bind and never compare against an existing local.
 4. **No negative narrowing:** Failed `is` tests narrow nothing in `else`
    branches or after `!`.
@@ -67,7 +67,7 @@ on boolean `if` branches.
 3. **Status & dependencies:** settled and compacted into `spec/00-charter.md`
    and `spec/core/03-functions.md`; pairs with ADR 0006.
 4. **Failure modes:** `is .Case(v)` under `!`, `||`, or in a stored `Bool`
-   fails compilation with `error[invalid-narrowing]`.
+   fails compilation with `error[castle/invalid-narrowing]`.
 5. **Executable falsifier:** `conformance/core/is-binding-under-not-error.castle`
    rejecting `if !(x is .Some(v))`, plus positive narrowing scenarios and
    future behavior-diff tests asserting 3+-case `is`/`==` facts appear.

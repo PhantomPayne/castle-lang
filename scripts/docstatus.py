@@ -2,9 +2,9 @@
 """Print a dashboard of doc kind, craft, and certainty across Castle.
 
 Usage:
-    python3 scripts/docstatus.py
-    python3 scripts/docstatus.py --filter craft=ai-draft
-    python3 scripts/docstatus.py --filter certainty=exploring
+    uv run python scripts/docstatus.py
+    uv run python scripts/docstatus.py --filter craft=ai-draft
+    uv run python scripts/docstatus.py --filter certainty=exploring
 """
 
 from __future__ import annotations

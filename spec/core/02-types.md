@@ -19,22 +19,22 @@ collections, and universal structural equality. Rationale lives in
   `Date`, `Instant`, and `Duration`) participate automatically through these
   kinds. Future WIT resources and handles are outside this set. Data types may
   not refer to themselves directly or indirectly through other declarations or
-  type arguments (`error[recursive-data-type]`). `Void` is allowed in internal
+  type arguments (`error[castle/recursive-data-type]`). `Void` is allowed in internal
   records and collections (WIT boundary restrictions live in
   [values.primitives.6]). Unbounded generic type parameters accept data types
   only; function types in generic argument positions fail with
-  `error[function-value-escape]` instead, and any other non-data type fails
-  with `error[non-data-type-arg]`.
+  `error[castle/function-value-escape]` instead, and any other non-data type fails
+  with `error[castle/non-data-type-arg]`.
 
 ## Records
 
 - **[types.records.1]** A `record` is a nominal immutable collection of named,
   typed fields, optionally parameterized by generic type arguments.
   Construction requires every field explicitly (there are no record defaults);
-  omitting a field fails with `error[missing-record-field]`. Shorthand
+  omitting a field fails with `error[castle/missing-record-field]`. Shorthand
   `User { id, name }` fills fields from identically named locals. Field reads
   use `value.field`; reading a nonexistent field fails with
-  `error[unknown-field]`.
+  `error[castle/unknown-field]`.
 
 ```castle:valid
 record PoolConfig {
@@ -58,9 +58,9 @@ record Config {
 
 - **[types.spread.1]** A record update literal may copy unchanged fields from
   a single source value of the **exact same nominal record type and type
-  arguments**. Cross-type spread fails with `error[cross-type-spread]`. At most
+  arguments**. Cross-type spread fails with `error[castle/cross-type-spread]`. At most
   one spread entry is permitted, and it must appear first in the literal;
-  otherwise parsing fails with `error[spread-must-be-first]`. The base
+  otherwise parsing fails with `error[castle/spread-must-be-first]`. The base
   expression evaluates exactly once before any override expression.
 
 - **[types.spread.2]** Overrides may use dotted paths to update nested record
@@ -68,11 +68,11 @@ record Config {
   before desugaring into nested same-type spreads so sibling updates both apply
   without clobbering each other. Deep-path traversal walks record fields only;
   stepping through `Option<R>`, variant payloads, or `newtype` `.value` fails
-  with `error[invalid-spread-path]`. Naming the same field twice fails with
-  `error[duplicate-field]`, and combining a prefix with a nested path (such as
-  `db:` and `db.pool.size:`) fails with `error[overlapping-spread-path]`. A
+  with `error[castle/invalid-spread-path]`. Naming the same field twice fails with
+  `error[castle/duplicate-field]`, and combining a prefix with a nested path (such as
+  `db:` and `db.pool.size:`) fails with `error[castle/overlapping-spread-path]`. A
   spread that leaves no surviving field outside its written leaf paths fails
-  with `error[dead-spread]`; deadness is checked over the written leaf paths,
+  with `error[castle/dead-spread]`; deadness is checked over the written leaf paths,
   never over intermediate desugared inner spreads. Rebuilding a field drops
   content refinements on the rebuilt path.
 
@@ -110,7 +110,7 @@ fn prod_config(cfg: Config): Config {
   **no label** (`Shape.Circle(2.0)`, `.Some(5)`); field names stay on
   declarations for narrowed reads (`opt.value`, `order.payment.auth_id`).
   Multi-field cases require labels on every argument in declaration order.
-  Violations fail with `error[invalid-variant-payload]`. Variant constructors
+  Violations fail with `error[castle/invalid-variant-payload]`. Variant constructors
   are not functions and cannot be passed or piped into. At WIT boundaries,
   multi-field cases map to a synthesized WIT record payload.
 
@@ -125,7 +125,7 @@ variant Payment {
 - **[types.variants.2]** A leading-dot constructor `.Upper` requires an
   expected variant type from context (binding annotation, parameter, return,
   field, `==`/`!=` operand, or `match` arm). Without an expected type, it fails
-  with `error[untyped-leading-dot]`; write `TypeName.Case` instead.
+  with `error[castle/untyped-leading-dot]`; write `TypeName.Case` instead.
   Leading-dot lowercase names (`.lower`) in expression position are reserved
   for queries.
 
@@ -161,7 +161,7 @@ fn raw_id(id: OrderId): Int {
   `Option<F>` otherwise (inside generic code, an unresolved type parameter
   counts as non-`Option`). Applying `?.` to a non-`Option` receiver, to
   `Option<Option<R>>`, or to a non-field step fails with
-  `error[invalid-optional-chain]`. Chaining applies per step, so `a?.b.c` fails
+  `error[castle/invalid-optional-chain]`. Chaining applies per step, so `a?.b.c` fails
   (use `a?.b?.c`).
 
 ```castle:valid
@@ -184,8 +184,8 @@ fn display_name(user: Option<User>): String {
   right-hand operand must have type `T` or `Never` (yielding `T`), so
   `a or b or "anon"` parses as `a or (b or "anon")`. A non-`Option` left-hand
   operand (such as `Bool`) or incompatible right-hand operand fails with
-  `error[invalid-or-operand]`. A `|>` to the right of `or` in the same chain
-  requires parentheses (`error[or-pipe-precedence]`), while
+  `error[castle/invalid-or-operand]`. A `|>` to the right of `or` in the same chain
+  requires parentheses (`error[castle/or-pipe-precedence]`), while
   `m |> Map.get(key: "k") or "x"` is valid.
 
 ## Collections
@@ -194,7 +194,7 @@ fn display_name(user: Option<User>): String {
   - `List<T>` with literal `[a, b]`
   - `Map<K, V>` with literal `["k": v]` (`Map.empty()` for empty maps) and
     **insertion-ordered** iteration; duplicate constant keys in a `Map` literal
-    fail with `error[duplicate-map-key]` (for dynamic keys evaluated left to
+    fail with `error[castle/duplicate-map-key]` (for dynamic keys evaluated left to
     right, the later entry overwrites the earlier entry at its position)
   - `Set<T>` constructed via `Set.empty()` or `Set.from_list([...])` with
     **insertion-ordered** iteration

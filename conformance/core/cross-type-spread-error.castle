@@ -1,7 +1,7 @@
 // @scenario Cross-type record spread is rejected at compile time
 // @rule [types.spread.1]
 // @stage check
-// @expect fail:cross-type-spread
+// @expect fail:castle/cross-type-spread
 // @hint PublicProfile { id: user.id, name: user.name }
 // @why Cross-type spread hides new copied fields from PR diffs when a target record gains a field.
 

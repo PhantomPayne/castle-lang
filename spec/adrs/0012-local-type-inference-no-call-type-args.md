@@ -9,7 +9,7 @@
 Castle omits explicit call-site `<T>` type-argument syntax and computes every
 expression's type locally from its syntax, operands, and expected type (never
 from later statements); unsolved type parameters fail with
-`error[type-annotation-required]`.
+`error[castle/type-annotation-required]`.
 
 ## Context & Motivation
 
@@ -23,7 +23,7 @@ LL-friendly and makes every type readable cold.
 
 1. **No call-site `<T>` syntax:** generic functions rely on argument and
    expected-type inference; annotate the enclosing `let` binding when a type
-   parameter remains unsolved (`error[type-annotation-required]`).
+   parameter remains unsolved (`error[castle/type-annotation-required]`).
 2. **Local information only:** an expression's type depends strictly on its
    own syntax, its operands, and the expected type supplied by its immediate
    context — never on later statements.
@@ -56,7 +56,7 @@ LL-friendly and makes every type readable cold.
 3. **Status & dependencies:** settled and compacted into `spec/core/02-types.md`
    and `03-functions.md`.
 4. **Failure modes:** unsolved type parameters fail locally with
-   `error[type-annotation-required]`.
+   `error[castle/type-annotation-required]`.
 5. **Executable falsifier:** future typechecker conformance tests for
    `let xs = []` failing with `type-annotation-required`,
    `List.push(items: [], value: 1)` passing, and `order.payment == .Pending`

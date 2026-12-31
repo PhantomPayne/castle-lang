@@ -28,21 +28,21 @@ breaking existing code.
 
 1. **Same-type spread only:** The spread source must have the exact same
    nominal record type and type arguments as the constructed record
-   (`error[cross-type-spread]`).
+   (`error[castle/cross-type-spread]`).
 2. **Single spread, placed first:** A record update literal allows at most one
    spread entry, placed before field and path overrides
-   (`error[spread-must-be-first]`).
+   (`error[castle/spread-must-be-first]`).
 3. **Evaluate base once, group paths by prefix:** The base expression
    evaluates exactly once before overrides. Multiple paths under the same
    prefix (such as `db.pool.size: 20` and `db.pool.max: 40`) group before
    desugaring into nested same-type spreads so no update is lost.
 4. **Record fields only:** Deep-path traversal walks record fields only;
    traversing `Option<R>`, variant payloads, or `newtype` `.value` fails at
-   compile time (`error[invalid-spread-path]`).
+   compile time (`error[castle/invalid-spread-path]`).
 5. **No duplicates, overlaps, or dead spreads:** Duplicate fields
-   (`error[duplicate-field]`), overlapping paths such as `db:` alongside
-   `db.pool.size:` (`error[overlapping-spread-path]`), and a spread that leaves
-   no surviving field outside the written leaf paths (`error[dead-spread]`) are
+   (`error[castle/duplicate-field]`), overlapping paths such as `db:` alongside
+   `db.pool.size:` (`error[castle/overlapping-spread-path]`), and a spread that leaves
+   no surviving field outside the written leaf paths (`error[castle/dead-spread]`) are
    compile errors. Deadness is checked over the written leaf paths of the
    spread the user wrote (not over intermediate desugared inner spreads).
 6. **Refinement invalidation:** Rebuilding a field drops content refinements

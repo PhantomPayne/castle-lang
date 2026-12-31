@@ -43,15 +43,15 @@ helpers like `unwrap_or<T>`.
    `e?.f` yields `Option<G>` when `F` is `Option<G>` and `Option<F>` otherwise
    (inside generic code, an unresolved `T` counts as non-`Option`). `?.` is a
    compile error on non-`Option` receivers and on `Option<Option<R>>`
-   (`error[invalid-optional-chain]`). It applies per step, so `a?.b.c` fails
+   (`error[castle/invalid-optional-chain]`). It applies per step, so `a?.b.c` fails
    if `a?.b` is an `Option`.
 5. **Fallback operator (`or`):** Lazy and right-associative, sitting directly
    below `|>` and above comparisons, `&&`, and `||` (ADR 0011). For
    `lhs: Option<T>`, `rhs` has type `T` or `Never` (yielding `T`), so
    `a or b or "anon"` parses as `a or (b or "anon")` with no
    `Option<Option<T>> or .None` ambiguity. `Bool` on the LHS fails
-   (`error[invalid-or-operand]`, suggesting `||`). A `|>` to the right of `or`
-   in the same chain requires parentheses (`error[or-pipe-precedence]`), while
+   (`error[castle/invalid-or-operand]`, suggesting `||`). A `|>` to the right of `or`
+   in the same chain requires parentheses (`error[castle/or-pipe-precedence]`), while
    `m |> Map.get(key: "k") or "x"` is valid.
 
 ## Against (Alternatives Considered)
@@ -80,10 +80,10 @@ helpers like `unwrap_or<T>`.
 3. **Status & dependencies:** settled and compacted into
    `spec/core/02-types.md`; pairs with ADR 0009 for `is .Some(v)` narrowing.
 4. **Failure modes:** chaining `?.` on non-`Option` or `Option<Option<R>>`
-   fails with `error[invalid-optional-chain]`; `or` on `Bool` fails with
-   `error[invalid-or-operand]`; an unparenthesized `|>` to the right of `or` in
-   the same chain fails with `error[or-pipe-precedence]`; bare `.Some(5)`
-   without an expected type fails with `error[untyped-leading-dot]`.
+   fails with `error[castle/invalid-optional-chain]`; `or` on `Bool` fails with
+   `error[castle/invalid-or-operand]`; an unparenthesized `|>` to the right of `or` in
+   the same chain fails with `error[castle/or-pipe-precedence]`; bare `.Some(5)`
+   without an expected type fails with `error[castle/untyped-leading-dot]`.
 5. **Executable falsifier:** `conformance/core/option-chain-join.castle`
    verifying `user?.profile?.name` joins `Option<Profile>` cleanly, plus
    negative tests for `invalid-optional-chain`, `invalid-or-operand`, and

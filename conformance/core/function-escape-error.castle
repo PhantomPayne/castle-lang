@@ -1,7 +1,7 @@
 // @scenario Storing a function inside a record is rejected
 // @rule [fn.values.1]
 // @stage check
-// @expect fail:function-value-escape
+// @expect fail:castle/function-value-escape
 // @hint model selectable behavior with a closed variant and exhaustive match
 // @why Stored functions obscure static call graphs and capability reach.
 

@@ -2,7 +2,7 @@
 // @rule [fn.calls.1]
 // @rule [fn.calls.2]
 // @stage check
-// @expect fail:call-argument-error
+// @expect fail:castle/call-argument-error
 // @hint 19.99 |> line_total(quantity: 2)
 // @why Declared arity governs labeling so pipes cannot bypass labels or silently swap binary arguments.
 

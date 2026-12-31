@@ -8,7 +8,7 @@
 
 Core Castle forbids recursive data type definitions — directly or indirectly
 through other declarations or generic type arguments
-(`error[recursive-data-type]`).
+(`error[castle/recursive-data-type]`).
 
 ## Context & Motivation
 
@@ -26,7 +26,7 @@ rule is designed.
 
 1. **No recursive data types:** a `record`, `variant`, or `newtype` may not
    refer to itself directly or indirectly through another declaration or
-   generic type argument (`error[recursive-data-type]`).
+   generic type argument (`error[castle/recursive-data-type]`).
 2. **Future relaxation path:** when recursion is reconsidered, accept or reject
    types based on whether a finite value exists rather than crudely checking
    only for indirection through `List`/`Option`/`Map` (which would wrongly
@@ -48,7 +48,7 @@ rule is designed.
    `conformance/core/recursive-data-type-error.castle`.
 3. **Status & dependencies:** settled and compacted into `spec/core/02-types.md`.
 4. **Failure modes:** declaring a self-referential `record`, `variant`, or
-   `newtype` fails typechecking with `error[recursive-data-type]`.
+   `newtype` fails typechecking with `error[castle/recursive-data-type]`.
 5. **Executable falsifier:** `conformance/core/recursive-data-type-error.castle`.
 6. **Surface visibility:** every core data type is finite and non-recursive,
    keeping structural `==` and WIT mapping bounded.

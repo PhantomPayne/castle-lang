@@ -34,7 +34,7 @@ silently swap arguments when a parameter order changes.
    remaining parameters using the callee's **full declared arity**. So
    `xs |> List.get(index: 0)` and `totals |> List.filter_with(ctx: floor, keep: exceeds_min)`
    keep their labels; piping into a 0-parameter function or re-supplying
-   parameter 0 fails with `error[call-argument-error]`.
+   parameter 0 fails with `error[castle/call-argument-error]`.
 3. **Indirect calls:** calls through `fn(A, B): C` parameters are always
    positional (including when piped), because function types erase parameter
    names. This depends on the static callee kind, never on concrete target
@@ -73,7 +73,7 @@ silently swap arguments when a parameter order changes.
    builds on ADR 0007.
 4. **Failure modes:** wrong arity, missing/forbidden/unknown/duplicate or
    out-of-order labels, re-binding parameter 0 in a pipe, or piping into a
-   0-parameter function fail with `error[call-argument-error]`.
+   0-parameter function fail with `error[castle/call-argument-error]`.
 5. **Executable falsifier:** `conformance/core/call-missing-label-pipe-error.castle`
    and `conformance/core/call-label-on-unary-error.castle`, plus labeled
    positive scenarios (`decimal-from-int-valid.castle`,

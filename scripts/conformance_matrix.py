@@ -2,8 +2,8 @@
 """Generate and verify conformance/CONFORMANCE.md from spec/ and conformance/.
 
 Usage:
-    python3 scripts/conformance_matrix.py write    generate conformance/CONFORMANCE.md
-    python3 scripts/conformance_matrix.py check    validate scenarios, citations, and layer alignment
+    uv run python scripts/conformance_matrix.py write    generate conformance/CONFORMANCE.md
+    uv run python scripts/conformance_matrix.py check    validate scenarios, citations, and layer alignment
 """
 
 from __future__ import annotations
@@ -23,22 +23,19 @@ import doclint  # noqa: E402
 ROOT = SCRIPT_DIR.parent
 MATRIX_PATH = ROOT / "conformance" / "CONFORMANCE.md"
 
-RULE_DEF_RE = doclint.RULE_DEF_RE
-
-HEADER_ANY_AT_RE = re.compile(r"^//\s*@")
+AT_HEADER_RE = re.compile(r"^//\s*@")
 HEADER_DIRECTIVE_RE = re.compile(r"^//\s*@([a-zA-Z0-9_-]+)(?:\s+(.*?))?\s*$")
 HEADER_RULE_RE = re.compile(
-    r"^//\s*@rule\s+\[([a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[0-9]+)\]\s*$"
+    rf"^//\s*@rule\s+\[({doclint.RULE_ID_INNER})\]\s*$"
 )
 HEADER_STAGE_RE = re.compile(r"^//\s*@stage\s+(\S+)\s*$")
 HEADER_EXPECT_RE = re.compile(r"^//\s*@expect\s+(\S+)\s*$")
-DIAG_SLUG_INNER = doclint.DIAG_SLUG_INNER
-EXPECT_FAIL_RE = re.compile(rf"^fail:({DIAG_SLUG_INNER})$")
-EXPECT_TRAP_RE = re.compile(rf"^trap:({DIAG_SLUG_INNER})$")
+EXPECT_FAIL_RE = re.compile(rf"^fail:({doclint.DIAG_ID_INNER})$")
+EXPECT_TRAP_RE = re.compile(rf"^trap:({doclint.DIAG_ID_INNER})$")
 
 VALID_STAGES = {"parse", "check", "run"}
-VALID_ERROR_LAYERS = {"parse", "check"}
-VALID_TRAP_LAYERS = {"run"}
+VALID_ERROR_LAYERS = doclint.VALID_ERROR_LAYERS
+VALID_TRAP_LAYERS = doclint.VALID_TRAP_LAYERS
 
 
 @dataclass(frozen=True)
@@ -71,12 +68,8 @@ def discover_rules(root: Path) -> List[RuleDef]:
         if rel.startswith("spec/adrs/"):
             continue
         text = path.read_text(encoding="utf-8")
-        for _, line, in_fence, _ in doclint._iter_lines_with_fence_state(text):
-            if in_fence:
-                continue
-            prose = doclint._strip_inline_code(line)
-            for match in RULE_DEF_RE.finditer(prose):
-                rules.append(RuleDef(rule_id=match.group(1), spec_file=rel))
+        for rule_id, _ in doclint.discover_rule_defs(text):
+            rules.append(RuleDef(rule_id=rule_id, spec_file=rel))
     return sorted(rules, key=lambda r: (r.spec_file, r.rule_id))
 
 
@@ -92,14 +85,15 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
         rel = path.relative_to(root).as_posix()
         scenario = ""
         rule_ids: List[str] = []
-        stage = ""
-        expect = ""
-        hint = ""
-        why = ""
+        seen_rules: Set[str] = set()
         header_issues: List[str] = []
         saw_directive = False
         has_code = False
         in_header = True
+        stage = ""
+        expect = ""
+        hint = ""
+        why = ""
         for line in path.read_text(encoding="utf-8").splitlines():
             stripped = line.lstrip()
             if not stripped:
@@ -107,7 +101,7 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
             if stripped.startswith("//"):
                 if not in_header:
                     continue
-                if not HEADER_ANY_AT_RE.match(stripped):
+                if not AT_HEADER_RE.match(stripped):
                     continue
                 saw_directive = True
                 if line != stripped:
@@ -117,7 +111,7 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                 m_dir = HEADER_DIRECTIVE_RE.match(stripped)
                 if not m_dir:
                     header_issues.append(
-                        f"{rel}: malformed directive '{stripped}'"
+                        f"{rel}: unrecognized or malformed header '{stripped}'"
                     )
                     continue
                 directive = m_dir.group(1)
@@ -135,19 +129,20 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                     m = HEADER_RULE_RE.match(stripped)
                     if not m:
                         header_issues.append(
-                            f"{rel}: malformed @rule header '{stripped}'"
+                            f"{rel}: unrecognized or malformed header '{stripped}'"
                         )
                     else:
                         rid = m.group(1)
-                        if rid in rule_ids:
+                        if rid in seen_rules:
                             header_issues.append(f"{rel}: duplicate @rule '[{rid}]'")
                         else:
+                            seen_rules.add(rid)
                             rule_ids.append(rid)
                 elif directive == "stage":
                     m = HEADER_STAGE_RE.match(stripped)
                     if not m:
                         header_issues.append(
-                            f"{rel}: malformed @stage header '{stripped}'"
+                            f"{rel}: unrecognized or malformed header '{stripped}'"
                         )
                     elif stage:
                         header_issues.append(f"{rel}: duplicate @stage header")
@@ -157,7 +152,7 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                     m = HEADER_EXPECT_RE.match(stripped)
                     if not m:
                         header_issues.append(
-                            f"{rel}: malformed @expect header '{stripped}'"
+                            f"{rel}: unrecognized or malformed header '{stripped}'"
                         )
                     elif expect:
                         header_issues.append(f"{rel}: duplicate @expect header")
@@ -182,7 +177,9 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
                     else:
                         why = value
                 else:
-                    header_issues.append(f"{rel}: unknown directive '@{directive}'")
+                    header_issues.append(
+                        f"{rel}: unrecognized or malformed header '{stripped}'"
+                    )
                 continue
             in_header = False
             has_code = True
@@ -224,20 +221,24 @@ def discover_cases(root: Path) -> List[ConformanceCase]:
     return cases
 
 
-def _registered_diag_layers(root: Path) -> Tuple[Dict[str, str], Dict[str, str]]:
+def _registered_diagnostics(
+    root: Path,
+) -> Tuple[bool, Dict[str, str], Dict[str, str]]:
     diag_path = root / "spec" / "diagnostics.md"
     if not diag_path.is_file():
-        return {}, {}
+        return False, {}, {}
     text = diag_path.read_text(encoding="utf-8")
     return (
-        doclint.parse_registry_layers(text, "## Error Registry"),
-        doclint.parse_registry_layers(text, "## Trap Registry"),
+        True,
+        doclint.parse_registry_layers(text, doclint.ERROR_REGISTRY_HEADINGS),
+        doclint.parse_registry_layers(text, doclint.TRAP_REGISTRY_HEADINGS),
     )
 
 
 def validate_case(
     case: ConformanceCase,
     rule_ids: Set[str],
+    has_diagnostics_file: bool,
     error_layers: Dict[str, str],
     trap_layers: Dict[str, str],
 ) -> List[str]:
@@ -258,39 +259,51 @@ def validate_case(
     if case.expect == "pass":
         pass
     elif m_fail := EXPECT_FAIL_RE.match(case.expect):
-        slug = m_fail.group(1)
-        if slug not in error_layers:
-            issues.append(
-                f"{case.rel_path}: unregistered @expect error slug '{slug}' "
-                "(add to spec/diagnostics.md ## Error Registry)"
-            )
-        else:
-            layer = error_layers[slug]
-            if layer not in VALID_ERROR_LAYERS:
+        diag = m_fail.group(1)
+        if diag.startswith("castle/"):
+            if not has_diagnostics_file:
                 issues.append(
-                    f"{case.rel_path}: diagnostic '{slug}' has invalid registry layer '{layer}' (expected parse or check)"
+                    f"{case.rel_path}: @expect '{case.expect}' requires "
+                    "spec/diagnostics.md (missing diagnostic registry)"
                 )
-            elif case.stage in VALID_STAGES and case.stage != layer:
+            elif diag not in error_layers:
                 issues.append(
-                    f"{case.rel_path}: @stage '{case.stage}' disagrees with diagnostic '{slug}' layer '{layer}'"
+                    f"{case.rel_path}: unregistered @expect diagnostic '{diag}' "
+                    "(add to spec/diagnostics.md)"
                 )
+            else:
+                layer = error_layers[diag]
+                if layer not in VALID_ERROR_LAYERS:
+                    issues.append(
+                        f"{case.rel_path}: diagnostic '{diag}' has invalid registry layer '{layer}' (expected parse or check)"
+                    )
+                elif case.stage in VALID_STAGES and case.stage != layer:
+                    issues.append(
+                        f"{case.rel_path}: @stage '{case.stage}' disagrees with diagnostic '{diag}' layer '{layer}'"
+                    )
         if not case.hint:
             issues.append(
                 f"{case.rel_path}: negative scenario ({case.expect}) requires @hint"
             )
     elif m_trap := EXPECT_TRAP_RE.match(case.expect):
-        slug = m_trap.group(1)
-        if slug not in trap_layers:
-            issues.append(
-                f"{case.rel_path}: unregistered @expect trap slug '{slug}' "
-                "(add to spec/diagnostics.md ## Trap Registry)"
-            )
-        else:
-            layer = trap_layers[slug]
-            if layer not in VALID_TRAP_LAYERS:
+        diag = m_trap.group(1)
+        if diag.startswith("castle/"):
+            if not has_diagnostics_file:
                 issues.append(
-                    f"{case.rel_path}: trap '{slug}' has invalid registry layer '{layer}' (expected run)"
+                    f"{case.rel_path}: @expect '{case.expect}' requires "
+                    "spec/diagnostics.md (missing diagnostic registry)"
                 )
+            elif diag not in trap_layers:
+                issues.append(
+                    f"{case.rel_path}: unregistered @expect trap '{diag}' "
+                    "(add to spec/diagnostics.md ## Trap Registry)"
+                )
+            else:
+                layer = trap_layers[diag]
+                if layer not in VALID_TRAP_LAYERS:
+                    issues.append(
+                        f"{case.rel_path}: trap '{diag}' has invalid registry layer '{layer}' (expected run)"
+                    )
         if case.stage in VALID_STAGES and case.stage != "run":
             issues.append(
                 f"{case.rel_path}: trap scenario ({case.expect}) requires @stage run"
@@ -298,7 +311,7 @@ def validate_case(
     else:
         issues.append(
             f"{case.rel_path}: invalid or missing @expect '{case.expect}' "
-            "(expected pass, fail:<slug>, or trap:<slug>)"
+            "(expected pass, fail:<namespace>/<slug>, or trap:<namespace>/<slug>)"
         )
     if not case.why:
         issues.append(f"{case.rel_path}: missing @why header")
@@ -309,23 +322,13 @@ def build_matrix(root: Path) -> Tuple[str, List[str]]:
     rules = discover_rules(root)
     cases = discover_cases(root)
     rule_ids = {r.rule_id for r in rules}
-    error_layers, trap_layers = _registered_diag_layers(root)
+    has_diag_file, error_layers, trap_layers = _registered_diagnostics(root)
     issues: List[str] = []
-    for slug, layer in sorted(error_layers.items()):
-        if layer not in VALID_ERROR_LAYERS:
-            issues.append(
-                f"spec/diagnostics.md: error '{slug}' has invalid layer '{layer}' (expected parse or check)"
-            )
-    for slug, layer in sorted(trap_layers.items()):
-        if layer not in VALID_TRAP_LAYERS:
-            issues.append(
-                f"spec/diagnostics.md: trap '{slug}' has invalid layer '{layer}' (expected run)"
-            )
 
     by_rule: Dict[str, List[ConformanceCase]] = {r.rule_id: [] for r in rules}
     for case in cases:
         issues.extend(
-            validate_case(case, rule_ids, error_layers, trap_layers)
+            validate_case(case, rule_ids, has_diag_file, error_layers, trap_layers)
         )
         for rid in case.rules:
             if rid in by_rule:
@@ -355,7 +358,7 @@ def build_matrix(root: Path) -> Tuple[str, List[str]]:
     lines = [
         "# Conformance Matrix",
         "",
-        "<!-- Generated by `python3 scripts/conformance_matrix.py write`. Do not edit by hand. -->",
+        "<!-- Generated by `uv run python scripts/conformance_matrix.py write`. Do not edit by hand. -->",
         "",
         "## Summary",
         "",
