@@ -2,28 +2,42 @@
 
 # Threat-Modeling Process
 
-Castle threat models start from **named security claims** pulled from
-`spec/00-charter.md`, not from generic threat grids. A threat counts only when
-it breaks a named claim, and every claim carries one compact record:
+Castle threat models start from **named security claims** tied to settled
+`spec/` contracts (never un-specced wishes or generic threat grids). A threat
+counts only when it breaks a named claim, and every claim carries one compact
+record:
 
 ```text
-C-XX  A component cannot open files outside its granted folders.
-Enforced by:  run-host
-Trusts:       WASM runtime, filesystem adapter
-Broken by:    symlink swap between check and open
-Disposition:  eliminate structurally (open relative to a directory handle)
-Falsifier:    swap the symlink during open; expect a grant-denied error
-Limit:        does not restrict what is done with data inside the folder
+claim-slug  On Castle-shipped hosts, ungranted imports fail instantiation.
+Enforcer:     run-host
+Broken by:    linker granting ambient imports or trusting the component's world
+Trusts:       WebAssembly runtime, host linker, operator grant config
+Disposition:  eliminate structurally (deny-by-default host linker)
+Falsifier:    load clock-only grant with filesystem import; assert named denial
+Limit:        does not constrain misuse inside a granted capability
 ```
 
 See [`adrs/0003-threat-modeling-process.md`](adrs/0003-threat-modeling-process.md)
 for why we cut STRIDE grids, numeric risk scores, and fictional personas, and
 what we borrowed from Rattle, Wasmtime, Luau, Austral, Deno, and SES.
 
+## Two-Altitude Threat Rules
+
+Keep threats at the same altitude as the document they protect — always link
+to a live `spec/` doc (since `spec/` stays up to date), with an optional link
+to `spec/adrs/` for rationale:
+
+| Altitude | Allowed Content | Smell Test |
+|---|---|---|
+| **Charter** (`spec/00-charter.md`) | Security goals and non-goals only — zero implementation mechanisms | If it names a file format, protocol, or adapter detail, cut it |
+| **Spec-level claim** (`spec/THREAT_MODEL.md`, `spec/threat-model/<slug>.md`) | Black-box observable contract (citing the governing `spec/` chapter, or a settled `spec/00-charter.md` section until that chapter exists), real enforcer, what breaks the contract, accepted limits, and implementation-free falsifiers | If writing `Dispositions` or `Falsifiers` forces you to invent a syntax, cache, pool, proxy, or lockfile that is not specced yet, **stop and defer the claim** |
+| **Design-level threat** (`design/`) | Concrete mechanism threats (DNS pinning, symlink races, DB pools, caches, approval stores, lockfiles) alongside the design that introduces them, linking back to the live `spec/` claim they uphold | Never put mechanism threats in `spec/threat-model/` before the owning `design/` doc exists |
+
 ## Four Rules
 
-1. **Organize by claims, cap the list.** Keep the top-level model around 12–15
-   claims; merge or replace before adding more.
+1. **No claim without a settled `spec/` boundary or `design/`.** Cap the
+   top-level `spec/THREAT_MODEL.md` list around 12–15 claims; merge or replace
+   before adding more.
 2. **One core model plus environment deltas.** Model one shared build-and-run
    architecture joined at the deployed `.wasm`, then record only what differs
    for CLI/scripts, web services/workflows, and embedded hosts (game engines,
@@ -40,8 +54,11 @@ what we borrowed from Rattle, Wasmtime, Luau, Austral, Deno, and SES.
 
 ### Step 1 — Map Claims and Boundaries (*What are we working on?*)
 
-1. Extract candidate security claims from `spec/00-charter.md` and label who
-   enforces each.
+1. Extract candidate security claims from **settled `spec/` contracts** (or
+   settled sections of `spec/00-charter.md` until dedicated chapters exist,
+   never un-specced mechanisms) and label who enforces each. Always link each
+   claim to the live `spec/` doc it covers, with an optional link to
+   `spec/adrs/` for rationale.
 2. Name the protected assets (host OS/memory, host app state and CPU/frame
    budget, credentials, tenant data, dependency integrity, and verification
    artifacts/caches).
@@ -117,7 +134,8 @@ defense enters `spec/`, answer all five **Don't Over-Promise** questions:
 4. **What ordinary work does it break?** Test it against a corporate proxy,
    a piped binary, a compiler upgrade, and a renamed function.
 5. **Can the falsifier pass on a real machine?** Name the mechanism that
-   makes it pass. If none exists yet, mark the claim `planned`.
+   makes it pass. If none exists yet, record its evidence state as `Specified`
+   (see Step 4).
 
 Assign every broken attack exactly one honest disposition and record any
 change to the TCB (one claim may eliminate one attack structurally and accept
@@ -158,7 +176,7 @@ another as a limit):
 
 Run a threat check in any ADR that adds or changes capabilities or grants,
 host/WIT boundaries, ABI or binary formats, type/evidence/lifecycle soundness,
-`with` overrides, lockfiles or behavior diffs, semantic rules/rewrites, or
+capability wiring or rebinding, lockfiles or behavior diffs, semantic rules/rewrites, or
 compiler caches.
 
 Trivial ADRs with no boundary impact may exit in one line:
@@ -170,5 +188,5 @@ New authority or data exposure:
 Who could exploit it, and what they control:
 Change to trusted code (TCB):
 Disposition and owner:
-Falsifier:
+Falsifier (Specified | Executable | Verified):
 ```

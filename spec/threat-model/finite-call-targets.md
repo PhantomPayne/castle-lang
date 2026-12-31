@@ -1,0 +1,46 @@
+<!-- doc: kind=explanation craft=co-rough certainty=likely -->
+
+# Finite Call Targets
+
+Part of [`spec/THREAT_MODEL.md`](../THREAT_MODEL.md).
+
+- **Governing charter section:** [`spec/00-charter.md`](../00-charter.md) (*Named, explicit logic*)
+- **Rationale:** [`ADR 0002`](../adrs/0002-named-functions-no-lambdas.md)
+
+- **[threat.finite-call-targets.1]** **`finite-call-targets`
+  (`compiler-checked`) — Finite, known call targets.** Every call in Castle
+  code resolves statically to a known, finite set of named functions or
+  declared imports.
+
+**Enforcer:** `compiler-checked` — trusts `castlec` and the build machine
+(`NG3`).
+
+**Broken by:** a call whose executed target is missing from its statically
+resolved target set.
+
+## Trusts
+
+`castlec` typechecker and call-graph builder.
+
+## Dispositions
+
+- **Eliminate structurally:** downward-only named function passing (no
+  anonymous lambdas, no storing or returning functions, including via records,
+  variants, collections, or instantiating a type parameter with a function
+  type).
+- **Accept limit:** dynamic dispatch inside host-provided custom adapters
+  belongs to the host (`NG5`, `L2`).
+
+## Falsifiers
+
+*Evidence state: Specified.*
+
+- Positive control: `map(xs, named_fn)` passes typechecking, its statically
+  resolved target set contains **exactly** the expected targets, and executing
+  it confirms the observed runtime calls match that resolved set.
+- Negative probes: writing an anonymous lambda, storing a function in a
+  record/variant/collection, returning a function, or instantiating a type
+  parameter with a function type each fail typechecking with the specific
+  diagnostic for disallowed function values.
+
+Back to [`spec/THREAT_MODEL.md`](../THREAT_MODEL.md).

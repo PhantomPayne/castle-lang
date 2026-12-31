@@ -6,14 +6,18 @@
 
 | Status | Count |
 |---|---|
-| Total rules | 0 |
+| Total rules | 4 |
 | BDD scenarios | 0 |
 | `executed` | 0 |
 | `checked` | 0 |
 | `parsed` | 0 |
-| `spec-only` | 0 |
+| `spec-only` | 4 |
 
 ## Rules
 
 | Rule ID | Spec File | Status | Tests |
 |---|---|---|---|
+| `threat.finite-call-targets.1` | `spec/threat-model/finite-call-targets.md` | `spec-only` | — |
+| `threat.fresh-invocation-isolation.1` | `spec/threat-model/fresh-invocation-isolation.md` | `spec-only` | — |
+| `threat.memory-and-cfi-isolation.1` | `spec/threat-model/memory-and-cfi-isolation.md` | `spec-only` | — |
+| `threat.no-ambient-authority.1` | `spec/threat-model/no-ambient-authority.md` | `spec-only` | — |
