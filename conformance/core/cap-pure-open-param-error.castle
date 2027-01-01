@@ -1,0 +1,11 @@
+// @scenario Declaring an open fn parameter on a pure fn is rejected
+// @rule [cap.pure.1]
+// @rule [fn.decl.2]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint declare the callback parameter as pure fn or declare apply as plain fn
+// @why A pure fn must have empty named reach and zero open callback parameters.
+
+pure fn apply(value: Int, transform: fn(Int): Int): Int {
+  value
+}

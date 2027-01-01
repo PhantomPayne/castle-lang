@@ -1,0 +1,15 @@
+// @scenario Function-level uses clause fails parsing
+// @rule [cap.pure.1]
+// @rule [values.lexical.1]
+// @stage parse
+// @expect fail:castle/syntax-error
+// @hint remove the uses clause because static capability reach is inferred
+// @why Castle has no function-level uses clause and does not reserve uses as a keyword.
+
+capability Log {
+  fn info(msg: String): Void
+}
+
+fn greet(name: String): Void uses Log {
+  Log.info(name)
+}

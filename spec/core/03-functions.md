@@ -19,10 +19,10 @@ and type, and every declaration specifies an explicit return type, including
 `: Void`; omitting the return type fails with
 `error[castle/return-type-required]`. Overloading is forbidden (one name, one
 signature; duplicate names fail with `error[castle/duplicate-declaration]`).
-Declaration casing is strict: types, error declarations, variant cases, error
-leaves, and type parameters use `Upper`; functions, fields, and locals use
-`lower`; built-in constants use `UPPER_CASE`
-(`error[castle/invalid-identifier-casing]`). Generic declarations
+Declaration casing is strict: types, capabilities, error declarations,
+variant cases, error leaves, and type parameters use `Upper`; functions,
+capability operations, fields, and locals use `lower`; built-in constants use
+`UPPER_CASE` (`error[castle/invalid-identifier-casing]`). Generic declarations
 accept unbounded data-type parameters (`fn first<T>(xs: List<T>): Option<T>`,
 constrained by [types.data.1]).
 
@@ -32,28 +32,33 @@ pure fn first_or_zero(xs: List<Int>): Int {
 }
 ```
 
-**[fn.decl.2]** A `pure fn` cannot reach any capability, checked
-transitively at its definition. Calling a capability or a non-`pure` function
-parameter fails at the `pure fn` declaration with
+**[fn.decl.2]** A `pure fn` cannot reach any capability or declare an open
+`fn(...)` parameter, checked transitively at its definition ([cap.pure.1]).
+Violating either condition fails with
 `error[castle/pure-function-violation]`. A `pure fn` may declare `raises`
 ([errors.infer.1]).
 
 ## Named Functions Only
 
 **[fn.values.1]** Function types (`fn(A): B`, `pure fn(A): B`) may appear
-**only as the whole type of a parameter**. Anonymous lambdas, capturing
-closures, trailing block parameters, returning functions, storing functions in
-records/variants/error payloads/collections/`let` bindings, or instantiating
-a generic type parameter with a function type all fail with
+**only as the whole type of a parameter of a top-level function declaration**.
+Nested function types (such as `fn(fn(Int): Int): Int`), anonymous lambdas,
+capturing closures, trailing block parameters, returning functions, storing
+functions in records/variants/error payloads/collections/`let` bindings, or
+instantiating a generic type parameter with a function type all fail with
 `error[castle/function-value-escape]`.
 
 A function parameter may be forwarded whole to another call, and qualified
 functions (such as `String.trim`) may be passed as function arguments. Indirect
 calls through `fn(...)` parameters are always positional (including when
-piped), determined by the static callee kind. A `pure fn` parameter accepts
-only functions declared `pure fn`. An open `fn(...)` parameter propagates the
-supplied function's capability reach into the caller; callback error sets are
-either infallible or concrete `raises E` ([errors.callbacks.1]). Parameterized
+piped), determined by the static callee kind. A `pure fn(...)` parameter
+accepts only a declared `pure fn` or a forwarded `pure fn(...)` parameter
+([cap.pure.1]). Standard collection combinators (`List.map`, `List.filter`,
+`List.filter_with`) are `pure fn` taking `pure fn(...)` callbacks
+([cap.callbacks.1]). An open `fn(...)` parameter on a plain `fn` charges the
+supplied function's or capability operation's reach to the site that names it
+under the naming rule ([cap.reach.1]); callback error sets are either
+infallible or concrete `raises E` ([errors.callbacks.1]). Parameterized
 higher-order helpers pass context explicitly:
 
 ```castle:pseudo

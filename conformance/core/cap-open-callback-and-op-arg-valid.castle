@@ -1,0 +1,33 @@
+// @scenario Open callbacks with concrete raises and capability operations as arguments succeed
+// @rule [cap.reach.1]
+// @rule [cap.callbacks.1]
+// @stage check
+// @expect pass
+// @why Plain inferred helpers accept open callbacks with concrete error sets and matching capability operations, charging reach where named.
+
+error PaymentError {
+  Timeout,
+}
+
+capability Log {
+  fn info(msg: String): Void
+}
+
+capability Payments {
+  fn capture(order_id: Int): String raises PaymentError
+}
+
+fn retry_once(order_id: Int, attempt: fn(Int): String raises PaymentError): String raises PaymentError {
+  try attempt(order_id) {
+    PaymentError.Timeout => try attempt(order_id)
+  }
+}
+
+fn emit_all(msg: String, sink: fn(String): Void): Void {
+  sink(msg)
+}
+
+fn run_checkout(order_id: Int): String raises PaymentError {
+  emit_all(msg: "start ${order_id}", sink: Log.info)
+  try retry_once(order_id: order_id, attempt: Payments.capture)
+}

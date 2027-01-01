@@ -1,0 +1,15 @@
+// @scenario Capability name in a generic type argument fails with capability-value-escape
+// @rule [cap.decl.1]
+// @rule [types.data.1]
+// @stage check
+// @expect fail:castle/capability-value-escape
+// @hint remove Mail from the type argument because capabilities are not values or types
+// @why capability-value-escape takes precedence over non-data-type-arg for capability names in type positions.
+
+capability Mail {
+  fn send(to: String, body: String): Void
+}
+
+record Saved {
+  items: List<Mail>,
+}

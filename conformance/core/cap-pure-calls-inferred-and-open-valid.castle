@@ -1,0 +1,27 @@
+// @scenario Pure fn may call inferred-empty helpers and open-callback helpers with empty-reach callbacks
+// @rule [cap.reach.1]
+// @rule [cap.pure.1]
+// @rule [threat.static-capability-reach.1]
+// @stage run
+// @expect pass
+// @why Direct calls check actual static reach, allowing pure fn to compose inferred-empty helpers and open helpers supplied with empty-reach callbacks.
+
+fn plain_double(value: Int): Int {
+  value * 2
+}
+
+fn apply_open(value: Int, transform: fn(Int): Int): Int {
+  transform(value)
+}
+
+pure fn pure_double(value: Int): Int {
+  plain_double(value)
+}
+
+pure fn pure_through_open(value: Int): Int {
+  apply_open(value: value, transform: plain_double)
+}
+
+pure fn scenario(): Bool {
+  pure_double(4) == 8 && pure_through_open(5) == 10
+}

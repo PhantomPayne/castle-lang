@@ -1,0 +1,10 @@
+// @scenario Capability name colliding with a built-in namespace is rejected
+// @rule [cap.decl.1]
+// @stage check
+// @expect fail:castle/duplicate-declaration
+// @hint rename the capability so it does not collide with List
+// @why Capability declarations may not collide with built-in namespaces or other top-level declarations.
+
+capability List {
+  fn custom_count(): Int
+}

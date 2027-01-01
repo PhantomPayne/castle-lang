@@ -1,0 +1,11 @@
+// @scenario Bare raises on a capability operation is rejected
+// @rule [cap.decl.1]
+// @rule [errors.boundaries.1]
+// @stage check
+// @expect fail:castle/bare-raises-at-boundary
+// @hint declare an explicit error set or remove raises
+// @why Capability operations are boundaries and must declare an explicit error set or be infallible.
+
+capability Mail {
+  fn send(to: String, body: String): Void raises
+}

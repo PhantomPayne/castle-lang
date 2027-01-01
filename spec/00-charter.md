@@ -107,12 +107,11 @@ humans and agents out of style debates and duplicate syntax.
 In most languages, a dependency ten calls deep inherits the whole process's
 permissions silently. In Castle, a component starts with zero outside access:
 the host enforces grants per component, while the compiler traces static
-per-module reach so reviewers see which modules touch each capability.
-Functions declare what they use, drawbridges declare what they request from
-the host and wire locally, and Castle aims for shipped hosts to enforce
-precisely scoped grants (such as specific folders, network destinations, and
-query targets). The compiler traces capability reach statically across Castle
-code and modules without forcing every helper to repeat annotations.
+capability reach and callback bindings across Castle code and modules without
+forcing helpers to annotate capabilities. `pure fn` marks zero-capability code,
+drawbridges declare what components request from the host and wire locally, and
+Castle aims for shipped hosts to enforce precisely scoped grants (such as
+specific folders, network destinations, and query targets).
 
 ### Types that track checks and state
 

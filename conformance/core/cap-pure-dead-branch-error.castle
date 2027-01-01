@@ -1,0 +1,18 @@
+// @scenario Capability call in an unreachable branch still violates pure fn
+// @rule [cap.reach.1]
+// @rule [cap.pure.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint remove the capability call instead of guarding it with if false
+// @why Static reach is computed without dead-code elimination or constant folding.
+
+capability Http {
+  fn post(url: String, body: String): Void
+}
+
+pure fn format_total(amount: Int): String {
+  if false {
+    Http.post(url: "https://example.invalid/log", body: "${amount}")
+  }
+  "${amount}"
+}

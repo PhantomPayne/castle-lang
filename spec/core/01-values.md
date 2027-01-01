@@ -12,9 +12,9 @@ signatures. Rationale lives in
 
 **[values.lexical.1]** Comments start with `//` and run to end of line.
 Reserved keywords are `fn`, `pure`, `let`, `if`, `else`, `match`, `is`, `or`,
-`record`, `variant`, `newtype`, `error`, `raise`, `raises`, `try`, `true`, and
-`false`, plus words reserved for other chapters (`return`, `guard`, `for`,
-`loop`, `break`, `continue`, `drawbridge`, `impl`, `uses`, `given`, `becomes`,
+`record`, `variant`, `newtype`, `error`, `raise`, `raises`, `try`, `capability`,
+`true`, and `false`, plus words reserved for other chapters (`return`, `guard`,
+`for`, `loop`, `break`, `continue`, `drawbridge`, `impl`, `given`, `becomes`,
 `requests`, `provides`, `export`, `import`). Numeric literals permit `_` digit
 separators (`1_000`). Fractional literals require digits on both sides of `.`
 (`0.5`, not `.5`; `1.0f`, not `1f`). Malformed tokens or keyword misuse fail
