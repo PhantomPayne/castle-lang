@@ -17,7 +17,7 @@ pure fn charge(code: Int): String raises PaymentError {
   raise PaymentError.Timeout
 }
 
-pure fn handle_all(code: Int): String raises {
+pure fn handle_all(code: Int): String {
   try charge(code) {
     PaymentError.Declined(reason) => reason
     PaymentError.Timeout => "timeout"

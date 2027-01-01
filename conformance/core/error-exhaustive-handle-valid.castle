@@ -1,0 +1,33 @@
+// @scenario Exhaustive handler covering every visible error leaf without else raise succeeds
+// @rule [errors.handle.1]
+// @stage run
+// @expect pass
+// @why Removing the redundant else raise clause from an exhaustive handler leaves a valid infallible function.
+
+error PaymentError {
+  Declined(reason: String),
+  Timeout,
+}
+
+pure fn charge(code: Int): String raises PaymentError {
+  if code == 0 {
+    raise PaymentError.Declined("bad")
+  }
+  if code == 1 {
+    raise PaymentError.Timeout
+  }
+  "ok"
+}
+
+pure fn handle_all(code: Int): String {
+  try charge(code) {
+    PaymentError.Declined(reason) => reason
+    PaymentError.Timeout => "timeout"
+  }
+}
+
+fn scenario(): Bool {
+  handle_all(0) == "bad"
+    && handle_all(1) == "timeout"
+    && handle_all(2) == "ok"
+}
