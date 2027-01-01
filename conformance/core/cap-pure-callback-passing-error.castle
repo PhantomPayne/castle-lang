@@ -1,0 +1,28 @@
+// @scenario Passing a capability-reaching callback in pure fn is rejected even if uninvoked or forwarded
+// @rule [cap.reach.1]
+// @rule [cap.pure.1]
+// @rule [threat.static-capability-reach.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint pass a capability-free callback or declare pure_caller as plain fn
+// @why Under the naming rule, passing a callback charges its reach at the naming site regardless of forwarding or invocation.
+
+capability Log {
+  fn info(msg: String): Void
+}
+
+fn ignore_cb(cb: fn(String): Void): Int {
+  0
+}
+
+fn forward_cb(cb: fn(String): Void): Int {
+  ignore_cb(cb)
+}
+
+fn emit_log(msg: String): Void {
+  Log.info(msg)
+}
+
+pure fn pure_caller(): Int {
+  forward_cb(emit_log)
+}

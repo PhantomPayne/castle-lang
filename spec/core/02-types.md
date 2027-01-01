@@ -19,10 +19,12 @@ and `newtype` wrapping data types. Standard-library nominal value types (such
 as `Date`, `Instant`, and `Duration`) participate automatically through these
 kinds; WIT resources and handles are outside this set. `Void` is allowed in
 internal records and collections (WIT boundary restrictions live in
-[values.void.1]). Unbounded generic type parameters accept data types only;
-function types in generic argument positions fail with
-`error[castle/function-value-escape]` instead, and any other non-data type
-fails with `error[castle/non-data-type-arg]`.
+[values.void.1]). Unbounded generic type parameters accept data types only; function types
+in generic argument positions fail with `error[castle/function-value-escape]`,
+capability names fail with `error[castle/capability-value-escape]`
+([cap.decl.1]), error leaves and sets fail with
+`error[castle/error-value-escape]` ([errors.channel.1]), and any other
+non-data type fails with `error[castle/non-data-type-arg]`.
 
 **[types.data.2]** Data types may not refer to themselves directly or
 indirectly through other declarations or type arguments
@@ -212,6 +214,8 @@ syntax:
 | `List.len` | `pure fn List.len<T>(items: List<T>): Int` |
 | `List.get` | `pure fn List.get<T>(items: List<T>, index: Int): Option<T>` |
 | `List.push` | `pure fn List.push<T>(items: List<T>, value: T): List<T>` |
+| `List.map` | `pure fn List.map<T, U>(items: List<T>, f: pure fn(T): U): List<U>` |
+| `List.filter` | `pure fn List.filter<T>(items: List<T>, keep: pure fn(T): Bool): List<T>` |
 | `List.filter_with` | `pure fn List.filter_with<T, C>(items: List<T>, ctx: C, keep: pure fn(T, C): Bool): List<T>` |
 | `Map.empty` | `pure fn Map.empty<K, V>(): Map<K, V>` |
 | `Map.get` | `pure fn Map.get<K, V>(map: Map<K, V>, key: K): Option<V>` |

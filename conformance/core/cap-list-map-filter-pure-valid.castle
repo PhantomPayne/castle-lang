@@ -1,0 +1,21 @@
+// @scenario Built-in List.map and List.filter accept declared pure fn callbacks
+// @rule [cap.callbacks.1]
+// @rule [types.collections.1]
+// @stage run
+// @expect pass
+// @why Standard collection combinators are pure fn taking pure fn callbacks.
+
+pure fn double(value: Int): Int {
+  value * 2
+}
+
+pure fn is_large(value: Int): Bool {
+  value >= 4
+}
+
+pure fn scenario(): Bool {
+  let out = [1, 2, 3]
+    |> List.map(f: double)
+    |> List.filter(keep: is_large)
+  out == [4, 6]
+}

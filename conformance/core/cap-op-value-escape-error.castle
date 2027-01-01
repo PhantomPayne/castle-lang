@@ -1,0 +1,15 @@
+// @scenario Binding a capability operation as a standalone value is rejected
+// @rule [cap.decl.1]
+// @rule [fn.values.1]
+// @stage check
+// @expect fail:castle/function-value-escape
+// @hint call Log.info directly or pass it directly as a callback argument
+// @why Capability operations may only be called directly or passed downward as callback arguments.
+
+capability Log {
+  fn info(msg: String): Void
+}
+
+fn store_op(): Void {
+  let f = Log.info
+}

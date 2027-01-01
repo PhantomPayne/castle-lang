@@ -1,0 +1,28 @@
+// @scenario Declaring and calling nominal capabilities with inferred reach succeeds
+// @rule [cap.decl.1]
+// @rule [cap.reach.1]
+// @stage check
+// @expect pass
+// @why Capabilities are nominal newline-separated operation-only interfaces called via qualified names; reach verification is specified separately.
+
+error MailError {
+  SendFailed(reason: String),
+}
+
+capability Clock {
+  fn now_ms(): Int
+}
+
+capability Mail {
+  fn ping(): Bool
+  fn send(to: String, body: String): Void raises MailError
+}
+
+fn send_receipt(to: String, order_id: Int): Void raises {
+  let ts = Clock.now_ms()
+  try Mail.send(to: to, body: "Order ${order_id} @ ${ts}")
+}
+
+fn notify(to: String, order_id: Int): Void raises MailError {
+  try send_receipt(to: to, order_id: order_id)
+}

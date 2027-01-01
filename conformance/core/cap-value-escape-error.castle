@@ -1,0 +1,15 @@
+// @scenario Binding a capability name as a value is rejected
+// @rule [cap.decl.1]
+// @stage check
+// @expect fail:castle/capability-value-escape
+// @hint call an operation on Mail instead of referencing Mail as a value
+// @why Capabilities are not values and cannot appear in value, binding, field, or type positions.
+
+capability Mail {
+  fn send(to: String, body: String): Void
+}
+
+fn store_cap(): Int {
+  let saved = Mail
+  0
+}

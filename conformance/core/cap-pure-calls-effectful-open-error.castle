@@ -1,0 +1,24 @@
+// @scenario Pure fn calling an effectful open-callback helper with a pure callback is rejected
+// @rule [cap.reach.1]
+// @rule [cap.pure.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint remove Log.info from apply_with_log or declare caller as plain fn
+// @why Calling an open-callback helper from pure fn requires both the helper and every callback argument to have empty named reach.
+
+capability Log {
+  fn info(msg: String): Void
+}
+
+pure fn double(value: Int): Int {
+  value * 2
+}
+
+fn apply_with_log(value: Int, transform: fn(Int): Int): Int {
+  Log.info("applying")
+  transform(value)
+}
+
+pure fn caller(value: Int): Int {
+  apply_with_log(value: value, transform: double)
+}

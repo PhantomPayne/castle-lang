@@ -67,7 +67,8 @@ pooling, DNS pinning, symlink handling, caches, or lockfiles) live in
   **not** trust `castlec` (assuming build-side code lacks write access to the
   `run-host` TCB); a WebAssembly runtime escape breaks all of them at once.
 - **`compiler-checked` claims**
-  ([`finite-call-targets`](threat-model/finite-call-targets.md)) trust
+  ([`finite-call-targets`](threat-model/finite-call-targets.md) and
+  [`static-capability-reach`](threat-model/static-capability-reach.md)) trust
   `castlec` and the build machine.
 
 ## Build + Run Trust Boundaries
@@ -122,7 +123,8 @@ Each foundational claim lives in its own slug-named file under
 | [`no-ambient-authority`](threat-model/no-ambient-authority.md) | On Castle-shipped hosts, zero ambient access; only independently authorized host grants are linked | `run-host` |
 | [`memory-and-cfi-isolation`](threat-model/memory-and-cfi-isolation.md) | On Castle-shipped hosts, WebAssembly memory, typed control-flow, and resource-handle isolation | `run-host` |
 | [`fresh-invocation-isolation`](threat-model/fresh-invocation-isolation.md) | On Castle-shipped hosts, no guest state observable across invocations, no exported state outliving an invocation, and no nested re-entry | `run-host` |
-| [`finite-call-targets`](threat-model/finite-call-targets.md) | Every call in Castle code resolves statically to a known, finite set of named functions or declared imports | `compiler-checked` |
+| [`finite-call-targets`](threat-model/finite-call-targets.md) | Every call in Castle code resolves statically to a known, finite set of named functions, declared capability operations, or declared imports | `compiler-checked` |
+| [`static-capability-reach`](threat-model/static-capability-reach.md) | For every closed entry point, reported named reach contains every nominal capability operation invoked through Castle code without first passing through another capability operation | `compiler-checked` |
 
 ## Custom Host Contract
 

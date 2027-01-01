@@ -1,0 +1,15 @@
+// @scenario Identifier named uses is valid because uses is not a reserved keyword
+// @rule [cap.pure.1]
+// @rule [values.lexical.1]
+// @stage run
+// @expect pass
+// @why Castle has no function-level uses clause, so uses is an ordinary identifier.
+
+pure fn uses(count: Int): Int {
+  count + 1
+}
+
+pure fn scenario(): Bool {
+  let uses_next = uses(2)
+  uses_next == 3
+}

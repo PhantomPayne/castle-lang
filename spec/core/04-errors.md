@@ -63,8 +63,9 @@ error CheckoutError = CartEmpty | PaymentError
 ## Infallible Default, `pure fn` & Inference
 
 **[errors.infer.1]** Default `fn` and `pure fn` declarations are infallible.
-`pure fn` restricts capabilities only ([fn.decl.2]) and may declare `raises`
-(for deterministic parsing or validation). Fallible internal helpers write
+`pure fn` restricts capability reach and open callback parameters
+([fn.decl.2], [cap.pure.1]) and may declare `raises` (for deterministic
+parsing or validation). Fallible internal helpers write
 bare `raises` in the post-signature slot, and the compiler infers the least
 fixed point of statically reachable raised leaves across the call graph
 (including recursive helpers). Bare `raises` on a helper whose inferred error

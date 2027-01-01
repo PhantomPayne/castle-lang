@@ -1,0 +1,21 @@
+// @scenario Raising capability call inside an exhaustive try handler violates pure fn
+// @rule [cap.reach.1]
+// @rule [cap.pure.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint remove Mail.send or declare send_safe as plain fn
+// @why Handled try branches still contribute their capability operations to named reach.
+
+error MailError {
+  Failed,
+}
+
+capability Mail {
+  fn send(to: String): Bool raises MailError
+}
+
+pure fn send_safe(to: String): Bool {
+  try Mail.send(to) {
+    MailError.Failed => false
+  }
+}

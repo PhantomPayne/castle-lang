@@ -1,0 +1,10 @@
+// @scenario Function-typed parameter on a capability operation is rejected
+// @rule [cap.decl.1]
+// @stage check
+// @expect fail:castle/function-value-escape
+// @hint accept only first-order data types in capability operations
+// @why Capability operations are first-order data-only and cannot accept callback parameters.
+
+capability Hooks {
+  fn run_hook(cb: fn(Int): Void): Void
+}

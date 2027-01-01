@@ -1,0 +1,19 @@
+// @scenario Passing a capability operation to a pure fn parameter slot is rejected
+// @rule [cap.pure.1]
+// @rule [cap.callbacks.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint pass a declared pure fn or change run_with_pure to plain fn taking an open callback
+// @why Capability operations contribute non-empty static reach and never satisfy a pure fn parameter.
+
+capability Log {
+  fn info(msg: String): Void
+}
+
+pure fn run_with_pure(msg: String, f: pure fn(String): Void): Void {
+  f(msg)
+}
+
+fn bad_call(msg: String): Void {
+  run_with_pure(msg: msg, f: Log.info)
+}

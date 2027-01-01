@@ -1,0 +1,29 @@
+// @scenario Pure fn reaching a capability through mutually recursive helpers is rejected
+// @rule [cap.reach.1]
+// @rule [cap.pure.1]
+// @rule [threat.static-capability-reach.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint remove the capability call from the recursive cycle or declare entry as plain fn
+// @why Static reach computes the least fixed point across mutually recursive functions.
+
+capability Clock {
+  fn now_ms(): Int
+}
+
+fn step_a(n: Int): Int {
+  if n <= 0 {
+    0
+  } else {
+    step_b(n - 1)
+  }
+}
+
+fn step_b(n: Int): Int {
+  let _ = Clock.now_ms()
+  step_a(n - 1)
+}
+
+pure fn entry(n: Int): Int {
+  step_a(n)
+}

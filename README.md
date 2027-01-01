@@ -16,7 +16,7 @@ hosts enforce the sandbox at runtime.
 
 ## What Castle Looks Like
 
-Functions declare capabilities with `uses` (helpers infer reach statically),
+`pure fn` marks zero-capability functions (plain `fn` infers static reach),
 drawbridges request host capabilities with `requests` and wire local stateless
 adapters with `provides`, and the host controls `grants` outside the component:
 
@@ -27,15 +27,15 @@ drawbridge impl castle:cli@1.0 {
 }
 
 pure fn valid_email(e: Email): Bool { ... }
-fn send_receipt(to: Email & valid_email): Void uses Mail { ... }
+fn send_receipt(to: Email & valid_email): Void { ... }
 
 fn checkout(raw: Email): Void raises CheckoutError {
   guard valid_email(raw) else { raise CheckoutError.InvalidEmail }
-  send_receipt(raw) // raw carries Email & valid_email; no `uses Mail` churn here
+  send_receipt(raw) // raw carries Email & valid_email; reach is inferred statically
 }
 
 fn capture(order: Order): Order
-  uses PaymentService raises PaymentError
+  raises PaymentError
   given order.payment is .Authorized becomes .Captured
 {
   let payment_id = try PaymentService.capture(

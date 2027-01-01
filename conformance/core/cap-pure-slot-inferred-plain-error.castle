@@ -1,0 +1,19 @@
+// @scenario Passing an inferred-empty plain fn to a pure fn parameter slot is rejected
+// @rule [cap.pure.1]
+// @rule [fn.values.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint declare double as pure fn
+// @why A pure fn parameter slot requires a declared pure fn or a forwarded pure fn parameter.
+
+fn double(value: Int): Int {
+  value * 2
+}
+
+pure fn apply_pure(value: Int, transform: pure fn(Int): Int): Int {
+  transform(value)
+}
+
+fn call_with_plain(value: Int): Int {
+  apply_pure(value: value, transform: double)
+}

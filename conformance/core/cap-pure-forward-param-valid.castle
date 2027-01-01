@@ -1,0 +1,27 @@
+// @scenario Forwarding a pure fn parameter into pure and open callback slots succeeds
+// @rule [cap.pure.1]
+// @rule [fn.values.1]
+// @stage run
+// @expect pass
+// @why A pure fn parameter satisfies both pure fn and open fn parameter slots when forwarded whole.
+
+pure fn double(value: Int): Int {
+  value * 2
+}
+
+pure fn call_pure_slot(value: Int, transform: pure fn(Int): Int): Int {
+  transform(value)
+}
+
+fn call_open_slot(value: Int, transform: fn(Int): Int): Int {
+  transform(value)
+}
+
+pure fn forward_both(value: Int, transform: pure fn(Int): Int): Int {
+  call_pure_slot(value: value, transform: transform)
+    + call_open_slot(value: value, transform: transform)
+}
+
+pure fn scenario(): Bool {
+  forward_both(value: 3, transform: double) == 12
+}

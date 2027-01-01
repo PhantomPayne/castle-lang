@@ -27,8 +27,9 @@ with a stable namespaced diagnostic ID (`<namespace>/<slug>`, built-ins under `c
 | ID | Layer | Summary | Spec Rule |
 |---|---|---|---|
 | `castle/ambiguous-leading-dot` | parse | Malformed line-leading `.` that cannot start a case constructor | [values.eval.2] |
-| `castle/bare-raises-at-boundary` | check | Bare `raises` used at a component export, capability operation, or callback parameter type | [errors.boundaries.1], [errors.callbacks.1] |
+| `castle/bare-raises-at-boundary` | check | Bare `raises` used at a component export, capability operation, or callback parameter type | [errors.boundaries.1], [errors.callbacks.1], [cap.decl.1] |
 | `castle/call-argument-error` | check | Wrong argument count, missing/forbidden/unknown/duplicate/out-of-order label, or piping into nullary function | [fn.calls.2] |
+| `castle/capability-value-escape` | check | Capability name used in a value, binding, field, or type position | [cap.decl.1] |
 | `castle/closed-domain-else` | check | Catch-all (`else`, `_`, or bare binding) used in `match` over a closed domain | [fn.match.2] |
 | `castle/comparison-chain` | parse | Chained non-associative comparison or `is` operator without parentheses | [values.operators.1] |
 | `castle/cross-type-spread` | check | Record spread source differs from target record type or type arguments | [types.spread.1] |
@@ -37,13 +38,13 @@ with a stable namespaced diagnostic ID (`<namespace>/<slug>`, built-ins under `c
 | `castle/dead-spread` | check | Spread leaves no surviving field outside the written leaf paths | [types.spread.3] |
 | `castle/decimal-bare-division` | check | Bare `/` applied to `Decimal`; use `Decimal.div(dividend: ..., divisor: ..., scale: ..., rounding: ...)` | [values.decimal.2] |
 | `castle/decimal-literal-out-of-range` | check | `Decimal` literal exceeds 34 significant digits or exponent range | [values.decimal.1] |
-| `castle/duplicate-declaration` | check | Two declarations share the same name (overloading is forbidden) | [fn.decl.1] |
+| `castle/duplicate-declaration` | check | Two declarations share the same name or collide with a built-in namespace (overloading is forbidden) | [fn.decl.1], [cap.decl.1] |
 | `castle/duplicate-field` | check | Record literal or spread names the same field more than once | [types.spread.3] |
 | `castle/duplicate-map-key` | check | `Map` literal repeats a constant key | [types.collections.1] |
 | `castle/error-catch-all` | check | Wildcard (`_`), `else =>`, bare binding, or set-name arm used in a `try` error handler | [errors.handle.1] |
 | `castle/error-value-escape` | check | Error leaf, error set, or `else(name)` metadata stored, passed, or returned as a value | [errors.channel.1], [errors.else.1] |
 | `castle/float-literal-out-of-range` | check | `Float` literal overflows finite IEEE-754 `f64` | [values.float.1] |
-| `castle/function-value-escape` | check | Function used outside parameter-whole-type position, lambda, or closure | [fn.values.1] |
+| `castle/function-value-escape` | check | Function type outside parameter-whole-type position, nested function type, lambda/closure, standalone capability operation value, or `fn(...)` type on a capability operation | [fn.values.1], [cap.decl.1] |
 | `castle/implicit-numeric-conversion` | check | Operands or arguments mix `Int`, `Decimal`, and `Float` without conversion | [values.primitives.1] |
 | `castle/integer-literal-out-of-range` | check | Integer literal exceeds signed 64-bit `Int` range | [values.int.1] |
 | `castle/invalid-else-raise` | check | `else` block omits its terminal bare `raise`, exits early, raises another error, uses `else raise Other`, has a propagating `try`, or raises inside a nested handler | [errors.else.1] |
@@ -66,7 +67,7 @@ with a stable namespaced diagnostic ID (`<namespace>/<slug>`, built-ins under `c
 | `castle/non-data-type-arg` | check | Non-data type supplied to an unbounded generic type parameter | [types.data.1] |
 | `castle/or-pipe-precedence` | parse | `\|>` appears to the right of `or` in the same chain without parentheses | [values.operators.1] |
 | `castle/overlapping-spread-path` | check | Record spread updates both a prefix field and a nested path beneath it | [types.spread.3] |
-| `castle/pure-function-violation` | check | `pure fn` closure touches a capability or calls a non-`pure` function parameter | [fn.decl.2] |
+| `castle/pure-function-violation` | check | `pure fn` reaches a capability or declares an open `fn(...)` parameter, or a call passes a non-`pure` function or capability operation to a `pure fn(...)` slot | [fn.decl.2], [cap.pure.1] |
 | `castle/recursive-data-type` | check | Data type refers to itself directly or indirectly | [types.data.2] |
 | `castle/return-type-required` | parse | Function declaration omits explicit `: ReturnType` (including `: Void`) | [fn.decl.1] |
 | `castle/spread-must-be-first` | parse | Record spread is not first or appears more than once in a literal | [types.spread.1] |
