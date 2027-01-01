@@ -1,0 +1,23 @@
+// @scenario Early return inside else { ...; raise } is rejected
+// @rule [errors.else.1]
+// @stage check
+// @expect fail:castle/invalid-else-raise
+// @hint ensure every normal path inside else reaches the single terminal bare raise
+// @why An early exit inside else would swallow the active error instead of re-raising it unchanged.
+
+error NotFound
+
+fn fetch(id: Int): String raises NotFound {
+  raise NotFound
+}
+
+fn load(id: Int, allow_fallback: Bool): String raises {
+  try fetch(id) {
+    else {
+      if allow_fallback {
+        return "fallback"
+      }
+      raise
+    }
+  }
+}

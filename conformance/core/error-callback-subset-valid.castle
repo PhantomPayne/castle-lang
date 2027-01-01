@@ -1,0 +1,35 @@
+// @scenario Callback parameters accept narrower or infallible named functions
+// @rule [errors.callbacks.1]
+// @rule [errors.boundaries.1]
+// @stage run
+// @expect pass
+// @why Concrete callback error sets use subset subtyping without requiring error polymorphism.
+
+error ApiError {
+  NotFound,
+  Invalid,
+}
+
+pure fn always_ok(code: Int): String {
+  "ok:${code}"
+}
+
+pure fn only_missing(code: Int): String raises ApiError.NotFound {
+  if code == 0 {
+    raise ApiError.NotFound
+  }
+  "found"
+}
+
+pure fn run_handler(code: Int, handler: pure fn(Int): String raises ApiError): String {
+  try handler(code) {
+    ApiError.NotFound => "404"
+    ApiError.Invalid => "400"
+  }
+}
+
+fn scenario(): Bool {
+  run_handler(code: 1, handler: always_ok) == "ok:1"
+    && run_handler(code: 0, handler: only_missing) == "404"
+    && run_handler(code: 2, handler: only_missing) == "found"
+}

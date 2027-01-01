@@ -1,0 +1,22 @@
+// @scenario Handler arm naming an unreachable error leaf is rejected
+// @rule [errors.handle.1]
+// @stage check
+// @expect fail:castle/dead-error-arm
+// @hint remove the unreachable PaymentError.Timeout arm
+// @why Dead arms mask error-contract changes and mislead readers.
+
+error PaymentError {
+  Declined(reason: String),
+  Timeout,
+}
+
+pure fn charge(amount: Int): String raises PaymentError.Declined {
+  raise PaymentError.Declined("bad")
+}
+
+pure fn pay(amount: Int): String {
+  try charge(amount) {
+    PaymentError.Declined(reason) => reason
+    PaymentError.Timeout => "timeout"
+  }
+}

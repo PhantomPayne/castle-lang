@@ -1,0 +1,10 @@
+// @scenario Per-call try on an infallible call is rejected
+// @rule [errors.try.1]
+// @stage check
+// @expect fail:castle/unused-try
+// @hint remove try from this infallible call
+// @why Unused try obscures which calls can actually exit early.
+
+pure fn doubled(n: Int): Int {
+  try Int.wrapping_add(left: n, right: n)
+}

@@ -1,0 +1,53 @@
+// @scenario Plain try propagation, piped try, and else(name) metadata compose cleanly
+// @rule [errors.try.1]
+// @rule [errors.else.1]
+// @rule [fn.calls.3]
+// @stage run
+// @expect pass
+// @why Per-call try propagates directly and through pipes while else(name) accesses static name metadata without swallowing.
+
+error EmptyInput
+error TooShort
+
+pure fn check_non_empty(raw: String): String raises {
+  if String.byte_len(raw) == 0 {
+    raise EmptyInput
+  }
+  raw
+}
+
+pure fn check_min_len(raw: String): String raises {
+  if String.byte_len(raw) < 3 {
+    raise TooShort
+  }
+  raw
+}
+
+pure fn parse_tag(raw: String): String raises {
+  let trimmed = String.trim(raw)
+  let checked = try check_non_empty(trimmed)
+  checked |> try check_min_len()
+}
+
+pure fn safe_tag(raw: String): String raises {
+  try parse_tag(raw) {
+    else(err) {
+      let _ = err.name
+      raise
+    }
+  }
+}
+
+pure fn tag_or_fallback(raw: String): String {
+  try safe_tag(raw) {
+    EmptyInput => "empty"
+    TooShort => "short"
+  }
+}
+
+fn scenario(): Bool {
+  tag_or_fallback("   ") == "empty"
+    && tag_or_fallback("hi") == "short"
+    && tag_or_fallback(" ok ") == "short"
+    && tag_or_fallback("castle") == "castle"
+}

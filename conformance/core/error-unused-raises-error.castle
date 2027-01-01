@@ -1,0 +1,10 @@
+// @scenario Bare raises on an internal helper with no escaping errors is rejected
+// @rule [errors.infer.1]
+// @stage check
+// @expect fail:castle/unused-raises
+// @hint remove bare raises from this infallible helper
+// @why Bare raises must guarantee at least one escaping error leaf.
+
+pure fn doubled(n: Int): Int raises {
+  Int.wrapping_add(left: n, right: n)
+}

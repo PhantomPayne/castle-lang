@@ -1,0 +1,24 @@
+// @scenario Error handler omitting a reachable leaf is rejected
+// @rule [errors.handle.1]
+// @stage check
+// @expect fail:castle/missing-error-arm
+// @hint handle PaymentError.Timeout explicitly or add else raise inside a raising function
+// @why Exhaustive single-call handling forbids silently dropping a reachable error leaf.
+
+error PaymentError {
+  Declined(reason: String),
+  Timeout,
+}
+
+fn charge(amount: Int): String raises PaymentError {
+  if amount <= 0 {
+    raise PaymentError.Declined("non-positive")
+  }
+  raise PaymentError.Timeout
+}
+
+fn pay(amount: Int): String {
+  try charge(amount) {
+    PaymentError.Declined(reason) => reason
+  }
+}

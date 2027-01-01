@@ -1,0 +1,10 @@
+// @scenario Cyclic named error-set aliases are rejected
+// @rule [errors.leaves.1]
+// @stage check
+// @expect fail:castle/cyclic-error-set
+// @hint break the cycle so every named error set expands to a finite leaf set
+// @why Error sets must be acyclic transparent groupings of leaves.
+
+error LeafA
+error ErrorA = ErrorB | LeafA
+error ErrorB = ErrorA

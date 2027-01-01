@@ -12,9 +12,9 @@ signatures. Rationale lives in
 
 **[values.lexical.1]** Comments start with `//` and run to end of line.
 Reserved keywords are `fn`, `pure`, `let`, `if`, `else`, `match`, `is`, `or`,
-`record`, `variant`, `newtype`, `true`, and `false`, plus words reserved for
-other chapters (`return`, `raise`, `guard`, `for`, `loop`, `try`, `catch`,
-`error`, `drawbridge`, `impl`, `uses`, `raises`, `given`, `becomes`,
+`record`, `variant`, `newtype`, `error`, `raise`, `raises`, `try`, `true`, and
+`false`, plus words reserved for other chapters (`return`, `guard`, `for`,
+`loop`, `break`, `continue`, `drawbridge`, `impl`, `uses`, `given`, `becomes`,
 `requests`, `provides`, `export`, `import`). Numeric literals permit `_` digit
 separators (`1_000`). Fractional literals require digits on both sides of `.`
 (`0.5`, not `.5`; `1.0f`, not `1f`). Malformed tokens or keyword misuse fail
@@ -169,8 +169,8 @@ loosest:
 
 | Prec | Operators | Associativity | Notes |
 |---|---|---|---|
-| 1 (tightest) | `e.field`, `e?.field`, `f(...)` | left | Callee is a name or `Name.member` |
-| 2 | Unary `-`, `!` | prefix | `-` numeric; `!` `Bool` |
+| 1 (tightest) | `e.field`, `e?.field`, `f(...)`, `try f(...)` | left | Callee is a name or `Name.member`; `try` binds directly to one call [errors.try.1] |
+| 2 | Unary `-`, `!`, `raise` | prefix | `-` numeric; `!` `Bool`; `raise` takes an error leaf constructor or is bare [errors.try.1] |
 | 3 | `*`, `/` | left | Same numeric type; `/` forbidden on `Decimal` |
 | 4 | `+`, `-` | left | Same numeric type; no `%` infix (`Int.rem`) |
 | 5 | `\|>` | left | Pipe [fn.calls.3]; RHS must be a call |
@@ -185,7 +185,12 @@ types fails with `error[castle/invalid-operator-type]`. Conditions in `if`
 must have type `Bool`; there is no truthiness. Placing `|>` to the right of
 `or` in the same chain without parentheses fails with
 `error[castle/or-pipe-precedence]`, while `m |> Map.get(key: "k") or "x"` is
-valid.
+valid. `try load_user(id).name` parses as `(try load_user(id)).name`,
+`try load_user(id)?.profile` parses as `(try load_user(id))?.profile`,
+`!try ready(x)` parses as `!(try ready(x))`, `try f(x) + 1` parses as
+`(try f(x)) + 1`, `user?.name or raise NotFound` parses as
+`user?.name or (raise NotFound)`, and `x |> try f(...)` is a valid propagating
+pipe step ([fn.calls.3], [errors.try.1]).
 
 ```castle:error(castle/or-pipe-precedence)
 fn label(name: Option<String>): String {
@@ -208,9 +213,16 @@ a continuing operator (`?.`, `|>`, `or`, `&&`, `||`, `is`, `==`, `!=`, `<`,
 `error[castle/syntax-error]`, never `[0]`). Closing delimiters `)`, `]`, and
 `}` terminate multiline calls, lists, and record literals normally (with or
 without a trailing comma). A malformed line-leading `.` fails with
-`error[castle/ambiguous-leading-dot]`. `else` must sit on the same line as the
-closing `}` of the `then` block. `if` and `match` as binary operands require
-parentheses, and record literals in `if`/`match` heads require parentheses.
+`error[castle/ambiguous-leading-dot]`. A newline or closing delimiter (`}`,
+`)`, `,`) ends bare `raise` (so `A => raise` followed by `B => ...` on the next
+line never parses as `raise B`, and `{ A => raise }` is valid). `else` must sit
+on the same line as the closing `}` of the `then` block. `if`, `match`, and
+`try call { ... }` handlers as binary operands require parentheses; record
+literals in `if`/`match` heads require parentheses; and unparenthesized `try`
+expressions (both propagating `try call` and handler `try call { ... }`) are
+forbidden in block-headed positions (`if`, `match`, `guard`, `for`), failing
+with `error[castle/try-in-head]` (bind with `let` on its own line or
+parenthesize `(try ...)`).
 
 ## Built-In Value Signatures
 

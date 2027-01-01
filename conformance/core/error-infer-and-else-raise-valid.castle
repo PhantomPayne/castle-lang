@@ -1,0 +1,39 @@
+// @scenario Inferred bare raises, exhaustive handling, and else raise compose cleanly
+// @rule [errors.infer.1]
+// @rule [errors.handle.1]
+// @rule [errors.else.1]
+// @stage run
+// @expect pass
+// @why Internal helpers declare bare raises while partial handlers intercept known leaves and re-raise the rest intact.
+
+error EmptyName
+error TooLong
+
+pure fn check_name(raw: String): String raises {
+  if String.byte_len(raw) == 0 {
+    raise EmptyName
+  }
+  if String.byte_len(raw) > 5 {
+    raise TooLong
+  }
+  raw
+}
+
+pure fn normalize_name(raw: String): String raises {
+  try check_name(raw) {
+    EmptyName => "anon"
+    else raise
+  }
+}
+
+pure fn display_name(raw: String): String {
+  try normalize_name(raw) {
+    TooLong => "truncated"
+  }
+}
+
+fn scenario(): Bool {
+  display_name("") == "anon"
+    && display_name("alice") == "alice"
+    && display_name("alexander") == "truncated"
+}

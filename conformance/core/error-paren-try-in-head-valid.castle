@@ -1,0 +1,41 @@
+// @scenario let-bound and parenthesized try handlers work cleanly with if
+// @rule [errors.handle.1]
+// @rule [values.eval.2]
+// @stage run
+// @expect pass
+// @why Binding with let or parenthesizing (try ...) resolves head-position brace ambiguity cleanly.
+
+error NotFound
+
+pure fn exists(id: Int): Bool raises NotFound {
+  if id <= 0 {
+    raise NotFound
+  }
+  true
+}
+
+pure fn label_let(id: Int): String {
+  let found = try exists(id) {
+    NotFound => false
+  }
+  if found {
+    "found"
+  } else {
+    "missing"
+  }
+}
+
+pure fn label_paren(id: Int): String {
+  if (try exists(id) { NotFound => false }) {
+    "found"
+  } else {
+    "missing"
+  }
+}
+
+fn scenario(): Bool {
+  label_let(0) == "missing"
+    && label_let(1) == "found"
+    && label_paren(0) == "missing"
+    && label_paren(1) == "found"
+}
