@@ -169,9 +169,10 @@ infallible or concrete `raises E` signatures ([errors.callbacks.1]). Under
 names it.
 
 Capability operations (such as `Log.info` or `Mail.send`) may be passed as
-callback arguments wherever parameter and return types match and
-[errors.callbacks.1] error-set subset subtyping holds, contributing that
-operation to the naming caller's reach.
+arguments to open `fn(...)` callback parameters wherever parameter and
+return types match and [errors.callbacks.1] error-set subset subtyping
+holds, contributing that operation to the naming caller's reach (`pure
+fn(...)` slots reject them per [cap.pure.1]).
 
 ## No Ambient Pseudo-Pure Capabilities
 

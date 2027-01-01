@@ -63,8 +63,8 @@ recording-host probes require drawbridge wiring.*
   reported named reach, and verify the probe fails when a control drops an
   actually observed operation from reported named reach.
 - **Mutual-recursion reach probe:** for mutually recursive helpers where one
-  member names `Clock.now_ms`, assert facts report `{Clock.now_ms}` for every
-  member of the recursive cycle.
+  member names `Clock.now_ms`, assert `Clock.now_ms` appears in the reported
+  named reach of every member of the recursive cycle.
 - **Pure controls:** a `pure fn` calling a plain inferred-`∅` helper,
   forwarding a `pure fn(...)` parameter, or calling an inferred-`∅`
   open-callback helper with a `∅`-reach callback executes and passes.
