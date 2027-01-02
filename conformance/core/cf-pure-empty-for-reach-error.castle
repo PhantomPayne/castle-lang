@@ -1,0 +1,18 @@
+// @scenario Capability call inside an empty for loop still violates pure fn
+// @rule [cf.unreachable.1]
+// @rule [cap.pure.1]
+// @rule [cap.reach.1]
+// @stage check
+// @expect fail:castle/pure-function-violation
+// @hint remove Log.info or declare the function as plain fn
+// @why Static reach counts loop bodies without dead-code elimination or constant folding.
+
+capability Log {
+  fn info(msg: String): Void
+}
+
+pure fn empty_loop(): Void {
+  for _ in Int.range(start: 0, end: 0) {
+    Log.info("never runs")
+  }
+}

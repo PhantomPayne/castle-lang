@@ -1,0 +1,15 @@
+// @scenario guard else if is rejected as a syntax error
+// @rule [cf.guard.1]
+// @stage parse
+// @expect fail:castle/syntax-error
+// @hint follow guard else with a braced diverging block `{ ... }`
+// @why guard else must introduce a block, never else if.
+
+pure fn bad(a: Bool, b: Bool): Int {
+  guard a else if b {
+    return 0
+  } else {
+    return 1
+  }
+  2
+}

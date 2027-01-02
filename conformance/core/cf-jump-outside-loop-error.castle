@@ -1,0 +1,10 @@
+// @scenario break outside any enclosing loop is rejected
+// @rule [cf.jumps.1]
+// @stage check
+// @expect fail:castle/invalid-jump
+// @hint use `return` to exit a function instead of `break`
+// @why break and continue target strictly the nearest enclosing for or loop.
+
+pure fn bad(): Void {
+  break
+}

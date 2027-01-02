@@ -5,17 +5,20 @@
 Lexical basics, primitive value types, numeric conversions, string literals,
 interpolation, operator precedence, newline rules, and built-in value
 signatures. Rationale lives in
-[ADR 0004](../adrs/0004-numeric-model-decimal-and-finite-float.md) and
-[ADR 0011](../adrs/0011-expression-precedence-and-newlines.md).
+[ADR 0004](../adrs/0004-numeric-model-decimal-and-finite-float.md),
+[ADR 0011](../adrs/0011-expression-precedence-and-newlines.md),
+[ADR 0016](../adrs/0016-loops-jumps-and-closure-free-accumulation.md), and
+[ADR 0017](../adrs/0017-guard-and-binding-attached-narrowing.md).
 
 ## Lexical Basics
 
 **[values.lexical.1]** Comments start with `//` and run to end of line.
 Reserved keywords are `fn`, `pure`, `let`, `if`, `else`, `match`, `is`, `or`,
-`record`, `variant`, `newtype`, `error`, `raise`, `raises`, `try`, `capability`,
-`true`, and `false`, plus words reserved for other chapters (`return`, `guard`,
-`for`, `loop`, `break`, `continue`, `drawbridge`, `impl`, `given`, `becomes`,
-`requests`, `provides`, `export`, `import`). Numeric literals permit `_` digit
+`record`, `variant`, `newtype`, `error`, `raise`, `raises`, `try`,
+`capability`, `return`, `guard`, `for`, `in`, `with`, `loop`, `break`,
+`continue`, `true`, and `false`, plus words reserved for other chapters
+(`drawbridge`, `impl`, `given`, `becomes`, `requests`, `provides`, `export`,
+`import`). Numeric literals permit `_` digit
 separators (`1_000`). Fractional literals require digits on both sides of `.`
 (`0.5`, not `.5`; `1.0f`, not `1f`). Malformed tokens or keyword misuse fail
 with `error[castle/syntax-error]`.
@@ -61,7 +64,9 @@ zero. `Int.rem(dividend: ..., divisor: ...)` also traps on a zero divisor
 `Int.checked_rem` return `Option<Int>` (`.None` on overflow or zero divisor);
 `Int.wrapping_add`, `Int.wrapping_sub`, `Int.wrapping_mul`,
 `Int.saturating_add`, `Int.saturating_sub`, and `Int.saturating_mul` return
-`Int`.
+`Int`. Counted iteration uses `Int.range(start: ..., end: ...)` returning
+`List<Int>` (constant space when iterated directly by `for` or `|> for`,
+[cf.for.1]).
 
 ## Decimal
 
@@ -173,7 +178,7 @@ loosest:
 | 2 | Unary `-`, `!`, `raise` | prefix | `-` numeric; `!` `Bool`; `raise` takes an error leaf constructor or is bare [errors.try.1] |
 | 3 | `*`, `/` | left | Same numeric type; `/` forbidden on `Decimal` |
 | 4 | `+`, `-` | left | Same numeric type; no `%` infix (`Int.rem`) |
-| 5 | `\|>` | left | Pipe [fn.calls.3]; RHS must be a call |
+| 5 | `\|>` | left | Pipe [fn.calls.3]; RHS must be a call, propagating `try` call, or `for` loop |
 | 6 | `or` | right | Lazy `Option` fallback [types.option.3] |
 | 7 | `<`, `<=`, `>`, `>=`, `==`, `!=`, `is` | non-assoc | `< <= > >=` on `Int`, `Decimal`, `Float`, `String`; `is` [fn.narrow.1] |
 | 8 | `&&` | left | `Bool` only; short-circuiting |
@@ -214,15 +219,22 @@ a continuing operator (`?.`, `|>`, `or`, `&&`, `||`, `is`, `==`, `!=`, `<`,
 `}` terminate multiline calls, lists, and record literals normally (with or
 without a trailing comma). A malformed line-leading `.` fails with
 `error[castle/ambiguous-leading-dot]`. A newline or closing delimiter (`}`,
-`)`, `,`) ends bare `raise` (so `A => raise` followed by `B => ...` on the next
-line never parses as `raise B`, and `{ A => raise }` is valid). `else` must sit
-on the same line as the closing `}` of the `then` block. `if`, `match`, and
-`try call { ... }` handlers as binary operands require parentheses; record
-literals in `if`/`match` heads require parentheses; and unparenthesized `try`
-expressions (both propagating `try call` and handler `try call { ... }`) are
-forbidden in block-headed positions (`if`, `match`, `guard`, `for`), failing
-with `error[castle/try-in-head]` (bind with `let` on its own line or
-parenthesize `(try ...)`).
+`)`, `,`, `]`) ends bare `raise` (so `A => raise` followed by `B => ...` on
+the next line never parses as `raise B`, and `{ A => raise }` is valid). A
+newline or `}` ends bare `return`, `break`, and `continue` ([cf.jumps.1]).
+`else` must sit on the same line as the closing `}` of an `if` `then` block or
+the last token of a `guard` condition (`error[castle/syntax-error]` otherwise;
+[cf.guard.1]). `if`, `match`, `for` (outside `|>` pipe target position,
+[fn.calls.3]), `loop`, and `try call { ... }` handlers as binary operands
+require parentheses (`error[castle/syntax-error]` otherwise); record literals
+in `if`/`match`/`guard`/`for`/`loop` heads require parentheses
+(`error[castle/syntax-error]` otherwise); and `try` expressions (both
+propagating `try call` and handler `try call { ... }`) in block-headed
+positions (`if`/`match`/`guard` conditions, direct-form `for` iterables, and
+`for ... with`/`loop with` initializers) are forbidden unless enclosed in
+delimiters (`(...)`, `[...]`, `{...}`), failing with
+`error[castle/try-in-head]` (bind with `let` on its own line or parenthesize
+`(try ...)`).
 
 ## Built-In Value Signatures
 
@@ -243,6 +255,7 @@ labels on 2+-parameter built-ins are part of the public source API
 | `Int.checked_{add,sub,mul,div,rem}` | `pure fn (left: Int, right: Int): Option<Int>` (`div`/`rem` use `dividend:`, `divisor:`) |
 | `Int.wrapping_{add,sub,mul}` | `pure fn (left: Int, right: Int): Int` |
 | `Int.saturating_{add,sub,mul}` | `pure fn (left: Int, right: Int): Int` |
+| `Int.range` | `pure fn Int.range(start: Int, end: Int): List<Int>` |
 | `String.byte_len` | `pure fn String.byte_len(s: String): Int` |
 | `String.scalar_count` | `pure fn String.scalar_count(s: String): Int` |
 | `String.trim` | `pure fn String.trim(s: String): String` |

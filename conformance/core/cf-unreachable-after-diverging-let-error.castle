@@ -1,0 +1,14 @@
+// @scenario Statement following a let with a Never initializer is unreachable
+// @rule [cf.unreachable.1]
+// @rule [fn.bindings.1]
+// @stage check
+// @expect fail:castle/unreachable-code
+// @hint remove the unreachable statement after the diverging let binding
+// @why A let binding whose initializer has type Never diverges even though bare let is Void.
+
+error Boom
+
+pure fn dead_after_let(): Int raises Boom {
+  let _ = raise Boom
+  1
+}

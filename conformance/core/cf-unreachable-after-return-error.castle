@@ -1,0 +1,11 @@
+// @scenario Statement following return in the same block is unreachable
+// @rule [cf.unreachable.1]
+// @stage check
+// @expect fail:castle/unreachable-code
+// @hint remove the unreachable statement after return
+// @why Statements after a Never-typed statement cannot execute.
+
+pure fn dead_after_return(): Int {
+  return 1
+  2
+}

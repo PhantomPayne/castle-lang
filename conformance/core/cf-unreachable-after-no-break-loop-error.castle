@@ -1,0 +1,14 @@
+// @scenario Statement after a loop with no break is rejected as unreachable
+// @rule [cf.unreachable.1]
+// @rule [cf.loop.1]
+// @stage check
+// @expect fail:castle/unreachable-code
+// @hint remove the unreachable statement after the non-breaking loop
+// @why A loop with zero break statements targeting it has type Never regardless of expected type.
+
+pure fn dead_after_loop(): Int {
+  loop {
+    let _ = 0
+  }
+  1
+}

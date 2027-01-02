@@ -1,0 +1,13 @@
+// @scenario guard with else on the following line is rejected as a syntax error
+// @rule [cf.guard.1]
+// @rule [values.eval.2]
+// @stage parse
+// @expect fail:castle/syntax-error
+// @hint place `else {` on the same line as the last token of the guard condition
+// @why else must sit on the same line as the end of the guard condition.
+
+pure fn bad(flag: Bool): Int {
+  guard flag
+  else { return 0 }
+  1
+}

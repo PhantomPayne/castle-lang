@@ -21,6 +21,7 @@ reviews:
         `spec/` is normative language truth and is compacted in place, never patched.
         Flag any TBD/TODO/FIXME, amendment phrasing, undocumented contradictions with `spec/00-charter.md` or `spec/THREAT_MODEL.md`, or overpromises about host-enforced business logic.
         Also flag ghost history or prototype/worktree codenames (`castle1`, `castle2`, PR numbers, intra-PR diffs), vacuous negatives (for example, "none existed prior to this ADR"), temporal filler in compacted normative clauses ("upcoming"/"future" where a timeless rule works), AI-slop tells per `handbook/writing.md` (meta-openers, filler words, binary reframes, stacked em-dashes), un-namespaced diagnostic IDs (must be `castle/<slug>`), and implementation mechanisms leaking into `spec/`.
+        Check cross-chapter consistency whenever a new block-headed form, pipe target, binding site, or diverging form is added: verify enumerated lists in `spec/core/`, `spec/diagnostics.md`, and `spec/glossary.md` stay in sync, and check interactions with same-block `let` rebinding, actual (synthesized) `Never` vs. annotated types, and `try` handler `else` blocks.
     - path: "**/adrs/**"
       instructions: |
         Verify `## Consequences & Costs` states only real consequences, accepted costs, and actual deletions from the base branch.
@@ -38,6 +39,7 @@ reviews:
     - path: "conformance/**"
       instructions: |
         Verify `@scenario`, `@rule`, `@stage`, `@expect`, and `@why` headers, canonical `castle/<slug>` diagnostic IDs, and non-vacuous assertions matching `spec/core/`.
+        Hand-trace declared-arity labels, inferred error sets (not just explicit `raises`), expected-type flow, `Never` propagation, and `scenario()` return values; for runtime-observable constructs, flag any scenario where removing the tested construct leaves the test passing (acceptance-only constructs need a paired negative scenario).
     - path: "site/**"
       instructions: |
         Check Astro, TypeScript, and CSS for accessibility, contrast, responsive layout, and Node native type-stripping compatibility (`import type` for types, no TS enums or parameter properties).

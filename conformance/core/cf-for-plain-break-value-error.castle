@@ -1,0 +1,15 @@
+// @scenario Passing a value to break inside plain for is rejected
+// @rule [cf.for.1]
+// @rule [cf.jumps.1]
+// @stage check
+// @expect fail:castle/invalid-jump
+// @hint use bare `break` in plain for, or add `with acc = init`
+// @why Plain for evaluates to Void and accepts only bare break and bare continue.
+
+pure fn stop_early(items: List<Int>): Void {
+  for n in items {
+    if n == 0 {
+      break n
+    }
+  }
+}

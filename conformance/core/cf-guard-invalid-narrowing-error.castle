@@ -1,0 +1,12 @@
+// @scenario guard with binding is pattern under negation is rejected
+// @rule [cf.guard.1]
+// @rule [fn.narrow.1]
+// @stage check
+// @expect fail:castle/invalid-narrowing
+// @hint use positive `guard opt is .Some(v) else { return "" }`
+// @why Payload bindings are allowed only in positive && conjuncts of if or guard conditions.
+
+pure fn bad(opt: Option<String>): String {
+  guard !(opt is .Some(v)) else { return "" }
+  "missing"
+}

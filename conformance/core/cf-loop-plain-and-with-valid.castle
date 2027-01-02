@@ -1,0 +1,49 @@
+// @scenario Plain loop, loop with record spread, and try arm continue/break execute cleanly
+// @rule [cf.loop.1]
+// @rule [cf.jumps.1]
+// @rule [errors.handle.1]
+// @stage run
+// @expect pass
+// @hint use continue with the next state and break with the result value
+// @why loop with decouples state S from result R and composes cleanly with per-call try arms.
+
+error SkipItem
+error StopEarly
+
+record Scan {
+  index: Int,
+  sum: Int,
+}
+
+pure fn read_item(index: Int): Int raises SkipItem | StopEarly {
+  if index == 2 {
+    raise SkipItem
+  }
+  if index == 5 {
+    raise StopEarly
+  }
+  index * 10
+}
+
+pure fn scan_sum(count: Int): Int {
+  loop with s = (Scan { index: 0, sum: 0 }) {
+    if s.index >= count {
+      break s.sum
+    }
+    let val = try read_item(s.index) {
+      SkipItem => continue Scan { ...s, index: s.index + 1 }
+      StopEarly => break s.sum
+    }
+    continue Scan { index: s.index + 1, sum: s.sum + val }
+  }
+}
+
+pure fn first_at_least_five(): Int {
+  loop {
+    break 5
+  }
+}
+
+pure fn scenario(): Bool {
+  scan_sum(4) == 40 && scan_sum(10) == 80 && first_at_least_five() == 5
+}

@@ -1,0 +1,26 @@
+// @scenario Rebinding a guard-narrowed root in the same block drops its narrowing
+// @rule [cf.guard.1]
+// @rule [fn.narrow.1]
+// @stage check
+// @expect fail:castle/unknown-field
+// @hint re-check `order.payment is .Authorized` after rebinding `order`
+// @why Path narrowing attaches to the binding, not the identifier name.
+
+variant Payment {
+  Pending,
+  Authorized(auth_id: String),
+}
+
+record Order {
+  payment: Payment,
+}
+
+pure fn reset_order(order: Order): Order {
+  Order { payment: .Pending }
+}
+
+pure fn stale_read(order: Order): String {
+  guard order.payment is .Authorized else { return "" }
+  let order = reset_order(order)
+  order.payment.auth_id
+}

@@ -1,0 +1,31 @@
+// @scenario for ... with accumulates with explicit continue acc, break acc, and expected type inference
+// @rule [cf.for.2]
+// @rule [cf.jumps.1]
+// @stage run
+// @expect pass
+// @hint use explicit continue acc and break acc in for ... with
+// @why Explicit operands on continue and break avoid ambiguity after same-block let rebinding.
+
+pure fn is_positive(n: Int): Bool {
+  n > 0
+}
+
+pure fn collect_capped(items: List<Int>, limit: Int): List<Int> {
+  items
+    |> List.filter(keep: is_positive)
+    |> for item with acc = [] {
+      if item == 99 {
+        break acc
+      }
+      let next = List.push(items: acc, value: item * 2)
+      if List.len(next) > limit {
+        continue acc
+      }
+      next
+    }
+}
+
+pure fn scenario(): Bool {
+  collect_capped(items: [-1, 2, 3, 4, 99, 5], limit: 2) == [4, 6]
+    && collect_capped(items: [2, 99, 3], limit: 5) == [4]
+}

@@ -1,0 +1,32 @@
+// @scenario External break inside a handler else block is rejected
+// @rule [cf.jumps.1]
+// @rule [errors.else.1]
+// @stage check
+// @expect fail:castle/invalid-else-raise
+// @hint keep the terminal bare raise or handle the leaf explicitly in its own arm
+// @why Jumps out of a handler else block bypass its single terminal bare raise.
+
+error E1
+error E2
+
+pure fn fallible(flag: Bool): Int raises {
+  if flag {
+    raise E1
+  }
+  raise E2
+}
+
+pure fn bad(flag: Bool): Int raises {
+  for _ in Int.range(start: 0, end: 2) with acc = 0 {
+    let v = try fallible(flag) {
+      E1 => 0
+      else {
+        if flag {
+          break acc
+        }
+        raise
+      }
+    }
+    acc + v
+  }
+}

@@ -7,8 +7,9 @@ error sets, internal inference, explicit boundaries, per-call `try`,
 exhaustive single-call handling, and the error-vs-trap boundary. Rationale
 lives in [ADR 0001](../adrs/0001-fresh-one-shot-invocation-semantics.md),
 [ADR 0002](../adrs/0002-named-functions-no-lambdas.md),
-[ADR 0004](../adrs/0004-numeric-model-decimal-and-finite-float.md), and
-[ADR 0014](../adrs/0014-explicit-error-model.md).
+[ADR 0004](../adrs/0004-numeric-model-decimal-and-finite-float.md),
+[ADR 0014](../adrs/0014-explicit-error-model.md), and
+[ADR 0016](../adrs/0016-loops-jumps-and-closure-free-accumulation.md).
 
 ## Dedicated `raises` Channel
 
@@ -160,11 +161,12 @@ pure fn doubled(n: Int): Int {
 `try { ... }` block. `try call { Leaf => ... }` attaches to a single raising
 call (not a pipe chain or arbitrary expression) and is exhaustive by default.
 
-- **Head-position ban:** any unparenthesized `try` expression (both
-  propagating `try call` and handler `try call { ... }`) in a block-headed
-  position (`if`, `match`, `guard`, `for`) fails with
-  `error[castle/try-in-head]`. Bind the call with `let` on its own line, or
-  parenthesize `(try ...)` ([values.eval.2]).
+- **Head-position ban:** any `try` expression (both propagating `try call` and
+  handler `try call { ... }`) in a block-headed position (`if`/`match`/`guard`
+  conditions, direct-form `for` iterables, and `for ... with`/`loop with`
+  initializers) fails with `error[castle/try-in-head]` unless enclosed in
+  delimiters (`(...)`, `[...]`, `{...}`). Bind the call with `let` on its own
+  line, or parenthesize `(try ...)` ([values.eval.2]).
 - **No catch-alls or missing arms:** wildcard (`_`), `else => ...`, bare
   variable binding (`other => ...`), and set-name arms (`PaymentError => ...`)
   fail with `error[castle/error-catch-all]`. Omitting a leaf from the call's
@@ -178,12 +180,12 @@ call (not a pipe chain or arbitrary expression) and is exhaustive by default.
   `else(name) { ... }`) when every leaf in the visible error set is already
   handled fails with `error[castle/dead-error-arm]`.
 - **Arm bodies & bare `raise`:** every arm must produce the call's success
-  type or diverge (`return`, `raise Other`, or bare `raise` in single-leaf or
-  multi-leaf arms, re-raising the matched leaf with its original payload
-  intact). Bare `raise` binds to the nearest enclosing arm or `else` block;
-  bare `raise` outside a handler arm or `else` block fails with
-  `error[castle/invalid-raise]`. A newline or closing delimiter (`}`, `)`,
-  `,`) ends bare `raise` ([values.eval.2]).
+  type or diverge (`return`, `break`, `continue`, `raise Other`, or bare
+  `raise` in single-leaf or multi-leaf arms, re-raising the matched leaf with
+  its original payload intact). Bare `raise` binds to the nearest enclosing
+  handler arm or handler `else` block; bare `raise` outside a handler arm or
+  handler `else` block fails with `error[castle/invalid-raise]`. A newline or
+  closing delimiter (`}`, `)`, `,`, `]`) ends bare `raise` ([values.eval.2]).
 - **`else` placement:** `else` must appear last in a handler block; any arm
   following `else` fails with `error[castle/syntax-error]`. An `else`-only
   handler block is permitted.

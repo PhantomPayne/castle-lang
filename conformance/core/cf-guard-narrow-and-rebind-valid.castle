@@ -1,0 +1,44 @@
+// @scenario guard narrows paths, binds payloads, and keeps original binding inside else
+// @rule [cf.guard.1]
+// @rule [fn.narrow.1]
+// @stage run
+// @expect pass
+// @hint use guard with positive && is conjuncts and a diverging else block
+// @why guard flattens validation while preserving same-block rebinding semantics.
+
+variant Payment {
+  Pending,
+  Authorized(auth_id: String),
+}
+
+record Order {
+  payment: Payment,
+}
+
+pure fn auth_code(order: Order): Option<String> {
+  guard order.payment is .Authorized && String.byte_len(order.payment.auth_id) > 0 else {
+    return .None
+  }
+  .Some(order.payment.auth_id)
+}
+
+pure fn unwrap_name(user: Option<String>): String {
+  guard user is .Some(user) else {
+    if user == .None {
+      return "none"
+    }
+    return "other"
+  }
+  user
+}
+
+pure fn scenario(): Bool {
+  let ok = Order { payment: .Authorized("tok_1") }
+  let empty = Order { payment: .Authorized("") }
+  let pending = Order { payment: .Pending }
+  auth_code(ok) == .Some("tok_1")
+    && auth_code(empty) == .None
+    && auth_code(pending) == .None
+    && unwrap_name(.Some("ada")) == "ada"
+    && unwrap_name(.None) == "none"
+}

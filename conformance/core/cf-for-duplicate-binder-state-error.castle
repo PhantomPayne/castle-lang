@@ -1,0 +1,12 @@
+// @scenario Repeating the same identifier for for binder and with state is rejected
+// @rule [cf.for.2]
+// @stage check
+// @expect fail:castle/duplicate-declaration
+// @hint rename the with state binding so it differs from the element binder
+// @why Both names share the loop body's scope and must be distinct.
+
+pure fn bad(items: List<Int>): Int {
+  for x in items with x = 0 {
+    x + 1
+  }
+}

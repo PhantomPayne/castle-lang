@@ -1,0 +1,13 @@
+// @scenario guard else block that can fall through is rejected
+// @rule [cf.guard.1]
+// @stage check
+// @expect fail:castle/guard-must-diverge
+// @hint end every normal path in guard's else block with return, raise, break, or continue
+// @why Falling past a failed guard would leave subsequent bindings and narrowings invalid.
+
+pure fn check(flag: Bool): Int {
+  guard flag else {
+    let _ = 0
+  }
+  1
+}

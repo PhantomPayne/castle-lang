@@ -1,0 +1,15 @@
+// @scenario loop with falling through the end of its body is rejected
+// @rule [cf.loop.1]
+// @stage check
+// @expect fail:castle/loop-fallthrough
+// @hint end every path with `continue`, `break`, `return`, or `raise`
+// @why Requiring explicit path termination prevents forgetting to advance loop state.
+
+pure fn count_to_three(): Int {
+  loop with n = 0 {
+    if n >= 3 {
+      break n
+    }
+    let _ = n + 1
+  }
+}

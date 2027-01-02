@@ -1,0 +1,13 @@
+// @scenario Plain for body producing a non-Void value fails unused-value check
+// @rule [cf.for.1]
+// @rule [fn.bindings.1]
+// @stage check
+// @expect fail:castle/unused-value
+// @hint add `with acc = ...` to accumulate or write `let _ = ...` to discard explicitly
+// @why Plain for evaluates to Void and requires its body to be Void or Never.
+
+pure fn bad(items: List<Int>): Void {
+  for n in items {
+    n + 1
+  }
+}

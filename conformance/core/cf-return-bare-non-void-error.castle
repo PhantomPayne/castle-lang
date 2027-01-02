@@ -1,0 +1,10 @@
+// @scenario Bare return in a non-Void function fails type checking
+// @rule [cf.jumps.1]
+// @stage check
+// @expect fail:castle/type-mismatch
+// @hint return a value of type Int
+// @why Bare return is valid only inside functions returning Void.
+
+pure fn missing_value(): Int {
+  return
+}

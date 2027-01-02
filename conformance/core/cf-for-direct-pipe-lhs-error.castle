@@ -1,0 +1,13 @@
+// @scenario Unparenthesized direct-form for as left operand of pipe is rejected
+// @rule [cf.for.1]
+// @rule [values.eval.2]
+// @stage parse
+// @expect fail:castle/syntax-error
+// @hint wrap the direct-form for in parentheses or rewrite as items |> for ... |> f()
+// @why Direct-form for as any binary operand requires parentheses, matching if and match.
+
+pure fn bad(items: List<Int>): Int {
+  for n in items with acc: List<Int> = [] {
+    List.push(items: acc, value: n)
+  } |> List.len()
+}

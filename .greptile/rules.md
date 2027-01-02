@@ -7,3 +7,4 @@
 - Keep TypeScript files in `site/` compatible with Node native type-stripping (use `import type` for type-only imports; avoid TS enums and parameter properties).
 - Never skip checks silently in `scripts/check.sh`.
 - Flag ghost history, prototype/worktree codenames (`castle1`, `castle2`), PR numbers, vacuous negatives (such as "none existed prior to this ADR"), and ADR `Consequences & Costs` entries that repeat `Against` or claim to delete features absent from the base branch.
+- When specs add block-headed forms, pipe targets, bindings, or diverging forms, check enumerated lists across `spec/core/`, `spec/diagnostics.md`, and `spec/glossary.md`, audit same-block `let` rebinding, synthesized `Never`, and `try` handler `else` interactions, and hand-trace `conformance/` scenarios (inferred error sets, labels, and for runtime-observable constructs, whether deleting the tested construct breaks the scenario; acceptance-only constructs need a paired negative scenario).
