@@ -1,0 +1,12 @@
+// @scenario Passing a Map directly to for fails type checking
+// @rule [cf.for.1]
+// @stage check
+// @expect fail:castle/type-mismatch
+// @hint wrap the map in Map.entries(m)
+// @why for iterates List<T> only rather than overloading across Map, Set, or String.
+
+pure fn total(m: Map<String, Int>): Int {
+  for entry in m with acc = 0 {
+    acc + entry.value
+  }
+}

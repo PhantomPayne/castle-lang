@@ -1,0 +1,17 @@
+// @scenario Bare continue inside for ... with after rebinding acc is rejected
+// @rule [cf.for.2]
+// @rule [cf.jumps.1]
+// @stage check
+// @expect fail:castle/invalid-jump
+// @hint write `continue acc` with an explicit state value
+// @why Bare continue is ambiguous once same-block let rebinding changes acc.
+
+pure fn sum_even(items: List<Int>): Int {
+  for n in items with acc = 0 {
+    let acc = acc + 1
+    if n == 0 {
+      continue
+    }
+    acc + n
+  }
+}

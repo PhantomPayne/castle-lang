@@ -1,0 +1,18 @@
+// @scenario Unparenthesized try inside guard condition is rejected
+// @rule [cf.guard.1]
+// @rule [values.eval.2]
+// @stage parse
+// @expect fail:castle/try-in-head
+// @hint bind the try call with `let` before guard or wrap it in parentheses
+// @why Unparenthesized try is forbidden in block-headed positions including guard.
+
+error CheckFailed
+
+pure fn is_ready(id: Int): Bool raises CheckFailed {
+  id > 0
+}
+
+pure fn run(id: Int): Int raises CheckFailed {
+  guard try is_ready(id) else { return 0 }
+  id
+}

@@ -1,0 +1,16 @@
+// @scenario A guard payload binder shadowing an enclosing block local is rejected
+// @rule [cf.guard.1]
+// @rule [fn.bindings.1]
+// @stage check
+// @expect fail:castle/local-shadow-cross-block
+// @hint rename the payload binder so it does not shadow the outer local
+// @why is pattern binders in guard obey the cross-block shadowing ban.
+
+pure fn bad(flag: Bool, opt: Option<Int>): Int {
+  let v = 10
+  if flag {
+    guard opt is .Some(v) else { return 0 }
+    return v
+  }
+  v
+}

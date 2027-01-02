@@ -1,0 +1,27 @@
+// @scenario Top-level guard exiting via return inside try else block is rejected
+// @rule [cf.guard.1]
+// @rule [errors.else.1]
+// @stage check
+// @expect fail:castle/invalid-else-raise
+// @hint use `if` inside else blocks instead of an early-exiting guard
+// @why Every normal path in else must reach its single terminal bare raise.
+
+error E1
+error E2
+
+pure fn fallible(flag: Bool): Int raises {
+  if flag {
+    raise E1
+  }
+  raise E2
+}
+
+pure fn wrapper(flag: Bool): Int raises {
+  try fallible(flag) {
+    E1 => 0
+    else {
+      guard flag else { return 1 }
+      raise
+    }
+  }
+}

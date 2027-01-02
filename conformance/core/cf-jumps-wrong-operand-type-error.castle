@@ -1,0 +1,16 @@
+// @scenario Passing a wrong-typed operand to continue in for ... with is rejected
+// @rule [cf.for.2]
+// @rule [cf.jumps.1]
+// @stage check
+// @expect fail:castle/type-mismatch
+// @hint pass a value matching the loop state type Int
+// @why continue in for ... with must supply a value of the accumulator type S.
+
+pure fn bad(items: List<Int>): Int {
+  for n in items with acc = 0 {
+    if n == 0 {
+      continue "wrong"
+    }
+    acc + n
+  }
+}

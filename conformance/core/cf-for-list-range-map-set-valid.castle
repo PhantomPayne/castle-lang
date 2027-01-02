@@ -1,0 +1,40 @@
+// @scenario Direct and piped for loops iterate List, Int.range, Map.entries, and Set.to_list
+// @rule [cf.for.1]
+// @stage run
+// @expect pass
+// @hint pass List<T>, Int.range, Map.entries, or Set.to_list to for
+// @why for iterates List<T> only, keeping counted, map, and set iteration as ordinary pure functions.
+
+pure fn scenario(): Bool {
+  let range_sum = for i in Int.range(start: 1, end: 5) with acc = 0 {
+    acc + i
+  }
+  let piped_sum = [10, 20, 30] |> for n with acc = 0 {
+    acc + n
+  }
+  let counts = ["a": 2, "b": 3]
+  let updated = Map.insert(map: counts, key: "a", value: 9)
+  let map_keys = for entry in Map.entries(updated) with acc: List<String> = [] {
+    List.push(items: acc, value: entry.key)
+  }
+  let map_sum = for entry in Map.entries(updated) with acc = 0 {
+    acc + entry.value
+  }
+  let tags = Set.from_list([2, 1, 2, 3, 1])
+  let set_order = for item in Set.to_list(tags) with acc: List<Int> = [] {
+    List.push(items: acc, value: item)
+  }
+  let set_count = for _ in Set.to_list(tags) with acc = 0 {
+    acc + 1
+  }
+  let empty_sum = for i in Int.range(start: 5, end: 2) with acc = 7 {
+    acc + i
+  }
+  range_sum == 10
+    && piped_sum == 60
+    && map_keys == ["a", "b"]
+    && map_sum == 12
+    && set_order == [2, 1, 3]
+    && set_count == 3
+    && empty_sum == 7
+}

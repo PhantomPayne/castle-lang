@@ -1,0 +1,28 @@
+// @scenario Bare return in Void function, valued return, and Never branch inference succeed
+// @rule [cf.jumps.1]
+// @rule [fn.types.1]
+// @stage run
+// @expect pass
+// @hint skip Never members when inferring branch types without an expected type
+// @why A diverging branch fits any expected type and must not lock branch inference to Never.
+
+pure fn check_flag(flag: Bool): Void {
+  if flag {
+    return
+  }
+}
+
+pure fn pick(flag: Bool, x: Int): Int {
+  let result = if flag {
+    return 0
+  } else {
+    x
+  }
+  result + 1
+}
+
+pure fn scenario(): Bool {
+  check_flag(true)
+  check_flag(false)
+  pick(flag: true, x: 5) == 0 && pick(flag: false, x: 5) == 6
+}

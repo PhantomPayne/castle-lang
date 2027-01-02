@@ -1,0 +1,15 @@
+// @scenario Statement after an all-diverging match is rejected as unreachable
+// @rule [cf.unreachable.1]
+// @rule [fn.types.1]
+// @stage check
+// @expect fail:castle/unreachable-code
+// @hint remove the unreachable statement after the exhaustive diverging match
+// @why When every match arm has type Never, the match itself has type Never.
+
+pure fn dead_after_match(flag: Bool): Int {
+  match flag {
+    true => return 1
+    false => return 2
+  }
+  3
+}

@@ -1,0 +1,42 @@
+// @scenario Piping a propagating try call into for and piping out of for ... with succeed
+// @rule [cf.for.1]
+// @rule [cf.for.2]
+// @rule [fn.calls.3]
+// @stage run
+// @expect pass
+// @hint parenthesize a direct-form for when piping out of it, or use the piped form
+// @why Piped for accepts propagating try on its left and chains left-associatively into subsequent pipes.
+
+error LoadFailed
+
+pure fn load_items(fail: Bool): List<Int> raises LoadFailed {
+  if fail {
+    raise LoadFailed
+  }
+  [1, 2, 3]
+}
+
+pure fn doubled_len(fail: Bool): Int raises LoadFailed {
+  fail
+    |> try load_items()
+    |> for n with acc: List<Int> = [] {
+      List.push(items: List.push(items: acc, value: n), value: n * 2)
+    }
+    |> List.len()
+}
+
+pure fn direct_paren_len(items: List<Int>): Int {
+  (for n in items with acc: List<Int> = [] {
+    List.push(items: List.push(items: acc, value: n), value: n + 1)
+  }) |> List.len()
+}
+
+pure fn scenario(): Bool {
+  let ok = try doubled_len(false) {
+    LoadFailed => -1
+  }
+  let err = try doubled_len(true) {
+    LoadFailed => -1
+  }
+  ok == 6 && err == -1 && direct_paren_len([10, 20]) == 4
+}

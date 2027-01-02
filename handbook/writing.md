@@ -181,6 +181,19 @@ in `conformance/` as runnable `.castle` scenarios with `@scenario`, `@rule`,
 9. **Consistent diagnostic IDs and clean prose early.** Verify every
    diagnostic uses `<namespace>/<slug>` (`castle/<slug>`), and catch
    meta-openers, filler words, and em-dash stacking even on `co-rough` docs.
+10. **Sweep enumerated lists across chapters.** When adding a block-headed
+    form, pipe target, binding site, or diverging form, check every existing
+    list across `spec/core/`, `spec/diagnostics.md`, and `spec/glossary.md` so
+    new forms do not leave stale omissions.
+11. **Hand-compile and mutate conformance scenarios.** Trace inferred error
+    sets, expected-type flow, `Never` propagation, and `scenario()` return
+    values; for runtime-observable constructs, confirm deleting the tested
+    construct breaks the scenario (acceptance-only constructs need a paired
+    negative scenario).
+12. **Audit binding, `Never`, and handler `else` boundaries.** When touching
+    bindings, blocks, or control flow, check legal same-block `let` rebinding,
+    actual (synthesized) `Never` vs. annotated types on branches, lists, and
+    `let` initializers, and interaction with `try` handler `else` blocks.
 
 ### Promotion: `ai-draft` → `co-rough`
 

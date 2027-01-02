@@ -7,8 +7,9 @@ collections, and universal structural equality. Rationale lives in
 [ADR 0005](../adrs/0005-universal-structural-equality.md),
 [ADR 0006](../adrs/0006-option-builtin-variant.md),
 [ADR 0008](../adrs/0008-same-type-and-deep-path-spread.md),
-[ADR 0010](../adrs/0010-labeled-calls-by-arity.md), and
-[ADR 0013](../adrs/0013-no-recursive-data-types-in-core.md).
+[ADR 0010](../adrs/0010-labeled-calls-by-arity.md),
+[ADR 0013](../adrs/0013-no-recursive-data-types-in-core.md), and
+[ADR 0016](../adrs/0016-loops-jumps-and-closure-free-accumulation.md).
 
 ## Data Types
 
@@ -129,8 +130,10 @@ variant Payment {
 ```
 
 **[types.variants.2]** A leading-dot constructor `.Upper` requires an expected
-variant type from context (binding annotation, parameter, return, field,
-`==`/`!=` operand, or `match` arm). Without an expected type, it fails with
+variant type from context (such as a binding or `with` state annotation,
+parameter, return, field, list element, `==`/`!=` operand, branch or `match`
+arm, or `break`/`continue` operand; [fn.types.1]). Without an expected type,
+it fails with
 `error[castle/untyped-leading-dot]`; write `TypeName.Case` instead.
 Leading-dot lowercase names (`.lower`) in expression position are reserved for
 queries.
@@ -204,10 +207,14 @@ valid.
   fail with `error[castle/duplicate-map-key]` (for dynamic keys evaluated left
   to right, the later entry overwrites the earlier entry at its position)
 - `Set<T>` constructed via `Set.empty()` or `Set.from_list([...])` with
-  **insertion-ordered** iteration
+  **insertion-ordered** iteration (preserving each distinct element's first
+  occurrence position)
 
-Lookups use safe functions returning `Option<T>` rather than trapping index
-syntax:
+`Map.insert` overwrites an existing key in place (preserving its insertion
+position) and appends new keys at the end. Lookups use safe functions returning
+`Option<T>` rather than trapping index syntax. Built-in
+`record MapEntry<K, V> { key: K, value: V }` carries map entries in insertion
+order for `for` iteration ([cf.for.1]) and list pipelines:
 
 | Function | Signature |
 |---|---|
@@ -219,8 +226,11 @@ syntax:
 | `List.filter_with` | `pure fn List.filter_with<T, C>(items: List<T>, ctx: C, keep: pure fn(T, C): Bool): List<T>` |
 | `Map.empty` | `pure fn Map.empty<K, V>(): Map<K, V>` |
 | `Map.get` | `pure fn Map.get<K, V>(map: Map<K, V>, key: K): Option<V>` |
+| `Map.insert` | `pure fn Map.insert<K, V>(map: Map<K, V>, key: K, value: V): Map<K, V>` |
+| `Map.entries` | `pure fn Map.entries<K, V>(map: Map<K, V>): List<MapEntry<K, V>>` |
 | `Set.empty` | `pure fn Set.empty<T>(): Set<T>` |
 | `Set.from_list` | `pure fn Set.from_list<T>(items: List<T>): Set<T>` |
+| `Set.to_list` | `pure fn Set.to_list<T>(set: Set<T>): List<T>` |
 
 ## Universal Structural Equality & Tooling `Debug`
 

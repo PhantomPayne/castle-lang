@@ -1,0 +1,44 @@
+// @scenario Inner loop wholly inside a handler else block may use break before terminal raise
+// @rule [cf.jumps.1]
+// @rule [errors.else.1]
+// @stage run
+// @expect pass
+// @hint target break and continue strictly to loops contained inside the else block
+// @why Only jumps targeting loops outside the handler else block violate invalid-else-raise.
+
+error E1
+error E2
+
+pure fn fallible(code: Int): Int raises {
+  if code == 1 {
+    raise E1
+  }
+  raise E2
+}
+
+pure fn run_case(code: Int): Int raises {
+  try fallible(code) {
+    E1 => 42
+    else {
+      for i in Int.range(start: 0, end: 5) {
+        if i == 0 {
+          continue
+        }
+        if i == 2 {
+          break
+        }
+      }
+      raise
+    }
+  }
+}
+
+pure fn scenario(): Bool {
+  let a = try run_case(1) {
+    E2 => -2
+  }
+  let b = try run_case(2) {
+    E2 => -2
+  }
+  a == 42 && b == -2
+}

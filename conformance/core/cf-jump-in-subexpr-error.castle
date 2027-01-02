@@ -1,0 +1,11 @@
+// @scenario Using return as an operand of or is rejected as a syntax error
+// @rule [cf.jumps.1]
+// @stage parse
+// @expect fail:castle/syntax-error
+// @hint use `guard opt is .Some(v) else { return 0 }` instead
+// @why return, break, and continue are diverging statements, not subexpressions.
+
+pure fn unwrap_or_zero(opt: Option<Int>): Int {
+  let v = opt or return 0
+  v
+}

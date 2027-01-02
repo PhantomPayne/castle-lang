@@ -1,0 +1,19 @@
+// @scenario Unparenthesized try in loop with initializer is rejected
+// @rule [cf.loop.1]
+// @rule [values.eval.2]
+// @stage parse
+// @expect fail:castle/try-in-head
+// @hint bind the try call with `let` before the loop or wrap it in parentheses
+// @why An unparenthesized try before the loop body brace is syntactically ambiguous.
+
+error Fail
+
+pure fn initial(): Int raises Fail {
+  1
+}
+
+pure fn run_loop(): Int raises Fail {
+  loop with n = try initial() {
+    break n
+  }
+}

@@ -8,8 +8,10 @@ narrowing. Rationale lives in
 [ADR 0002](../adrs/0002-named-functions-no-lambdas.md),
 [ADR 0007](../adrs/0007-plain-functions-and-pipes-no-methods.md),
 [ADR 0009](../adrs/0009-universal-is-narrowing-and-catch-all-scope.md),
-[ADR 0010](../adrs/0010-labeled-calls-by-arity.md), and
-[ADR 0012](../adrs/0012-local-type-inference-no-call-type-args.md).
+[ADR 0010](../adrs/0010-labeled-calls-by-arity.md),
+[ADR 0012](../adrs/0012-local-type-inference-no-call-type-args.md),
+[ADR 0016](../adrs/0016-loops-jumps-and-closure-free-accumulation.md), and
+[ADR 0017](../adrs/0017-guard-and-binding-attached-narrowing.md).
 
 ## Declarations & `pure fn`
 
@@ -129,10 +131,17 @@ to parameter 0 (never the first unfilled parameter), and validates the
 remaining arguments against `f`'s remaining parameters under [fn.calls.2]
 (`error[castle/call-argument-error]`). For 2+-parameter functions, every
 remaining argument inside `(...)` stays labeled (`xs |> List.get(index: 0)`).
-The right-hand side must be a function call (`x |> f()`, never bare `x |> f`)
-or a propagating call `x |> try f(...)` ([errors.try.1], with no handler block
-inside a pipe step); non-call targets, handler blocks, variant cases, and
-`newtype` constructors fail with `error[castle/invalid-pipe-target]`.
+The right-hand side must be a function call (`x |> f()`, never bare `x |> f`),
+a propagating call `x |> try f(...)` ([errors.try.1], with no handler block
+inside a pipe step), or a `for` loop
+`x |> for <binder> [with <acc>[: S] = <init>] { ... }` piping `x` as the
+`List<T>` iterable ([cf.for.1], [cf.for.2]; piping out of `for ... with`
+continues left-associatively at pipe precedence; a piped `for` ends at its
+closing `}` and requires parentheses around the whole pipe expression to
+participate in tighter binary operators `+`, `-`, `*`, `/`, while looser
+operators `|>`, `or`, comparisons, `&&`, and `||` continue directly). Non-call,
+non-`for` targets, handler blocks, variant cases, and `newtype` constructors
+fail with `error[castle/invalid-pipe-target]`.
 
 ```castle:valid
 pure fn normalize(raw: String): String {
@@ -145,12 +154,17 @@ pure fn normalize(raw: String): String {
 ## Bindings, Blocks & Unused Values
 
 **[fn.bindings.1]** Blocks are expression-oriented and evaluate to their final
-expression; an empty block `{}` or a block ending in `let` or an `else`-less
-`if` has type `Void`. Parameters share the body's scope (so
-`let raw = String.trim(raw)` is valid). Local bindings are immutable
-(`let x = expr` or `let x: T = expr`). Rebinding a local name within the same
-block is permitted; shadowing a local from an enclosing block or a top-level
-function fails with `error[castle/local-shadow-cross-block]`. Discarding a
+expression; an empty block `{}` or a block ending in a non-diverging `let`, an
+`else`-less `if`, or a `guard` ([cf.guard.1]) has type `Void`, and a block
+ending in a diverging statement (`return`, `break`, `continue`, [cf.jumps.1])
+or a diverging `let` (whose initializer has actual synthesized type `Never`,
+even with an explicit `: T` annotation) has type `Never` ([cf.unreachable.1]).
+Parameters share the body's scope (so `let raw = String.trim(raw)` is valid).
+Local bindings are immutable (`let x = expr` or `let x: T = expr`). Rebinding
+a local name within the same block is permitted; shadowing a local from an
+enclosing block or a top-level function (including `for`, `loop`, `with`,
+`is` pattern in `if` or `guard`, `match`, error pattern, or `else(name)`
+bindings) fails with `error[castle/local-shadow-cross-block]`. Discarding a
 non-`Void`, non-`Never` expression result fails with
 `error[castle/unused-value]`; write `let _ = expr` to discard explicitly.
 
@@ -163,16 +177,19 @@ strictly local (no call-site `<T>` syntax): an expression's type comes from its
 syntax, operands, and expected type — never from later statements. Unsolved
 type parameters fail with `error[castle/type-annotation-required]`. Arguments
 needing an expected type (`[]`, `.None`) solve after concrete arguments
-(`List.push(items: [], value: 1)`). Without an expected type, `if`/`match`
-branches and list literals take it from the first complete member. `==` and
-`!=` propagate expected types bidirectionally. `Never` is never inferred for a
-type parameter, and `Option<Never>` does not fit `Option<Int>`.
+(`List.push(items: [], value: 1)`). Without an expected type, `if`/`match` branches, `loop` `break`s, and non-empty
+list literals take their type from the first complete non-`Never` member (if
+every branch or `break` is `Never`, the result type is `Never`; a list literal
+whose elements are all `Never`, such as `[raise E]`, requires an expected type
+because `Never` is never inferred for a type parameter). `==` and `!=` propagate
+expected types bidirectionally. `Option<Never>` does not fit `Option<Int>`.
 
 ## Branching (`if` / `else`)
 
 **[fn.branch.1]** Conditions in `if` must have type `Bool`
 (`error[castle/type-mismatch]` otherwise). An `if` used as a value requires an
-`else` branch whose type matches the `then` branch. An `if` without `else` is
+`else` branch whose type matches the `then` branch (diverging `Never`
+branches fit any type, [fn.types.1]). An `if` without `else` is
 allowed only in statement position and has type `Void`.
 
 ## Exhaustive `match`
@@ -180,7 +197,8 @@ allowed only in statement position and has type `Void`.
 ### Targets & Patterns
 
 **[fn.match.1]** `match` inspects a value against ordered arms whose result
-expressions must share one type. `match` on a record, collection, `newtype`,
+expressions must share one type (diverging `Never` arms fit any type,
+[fn.types.1]). `match` on a record, collection, `newtype`,
 `Bytes`, or `Void` fails with `error[castle/invalid-match-target]`. Patterns
 are **flat** (no nested patterns), **bind** names (never comparing against
 existing locals), and may not shadow an enclosing block's local or top-level
@@ -229,12 +247,23 @@ for payload binding) uniformly across all closed variants, including
 expression; storing its result narrows nothing.
 
 - **Path narrowing & binding scope:** in a positive `&&` conjunct of an `if`
-  condition, `is` binds pattern names and narrows an immutable local-root
-  record-field path (unlocking payload fields such as `order.payment.auth_id`
-  or `opt.value`) for subsequent `&&` conjuncts and the `then` branch.
+  or `guard` condition ([cf.guard.1]), `is` binds pattern names and narrows an
+  immutable local-root record-field path (unlocking payload fields such as
+  `order.payment.auth_id` or `opt.value`) for subsequent `&&` conjuncts and the
+  `then` branch (for `if`) or subsequent statements of the enclosing block (for
+  `guard`). Narrowing attaches to the **binding**, not the identifier name:
+  rebinding the root in the same block (after `guard`, or of an `if` pattern
+  binder inside `then`) drops the narrowing immediately. Pattern binders in
+  `if` belong to the inner `then`
+  block (so shadowing a local from the `if`'s enclosing block fails with
+  `error[castle/local-shadow-cross-block]`), whereas `guard` pattern binders
+  belong to the enclosing block (so same-block `guard user is .Some(user)` is
+  allowed). Reading a variant payload field without an active narrowing fails
+  with `error[castle/unknown-field]`.
 - **Restriction on binders:** `expr is .Case(...)` with binders is permitted
-  only as a positive `&&` conjunct of an `if` condition. Placing it under `!`,
-  under `||`, or in a stored `Bool` fails with `error[castle/invalid-narrowing]`.
+  only as a positive `&&` conjunct of an `if` or `guard` condition. Placing it
+  under `!`, under `||`, or in a stored `Bool` fails with
+  `error[castle/invalid-narrowing]`.
 - **No negative narrowing:** failed `is` tests narrow nothing in `else`
   branches or after `!`.
 - **Diff visibility:** compiler facts record every `is` and `==` test on a

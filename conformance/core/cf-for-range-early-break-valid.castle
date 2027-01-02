@@ -1,0 +1,19 @@
+// @scenario Huge Int.range directly in a for head with early break runs in constant space
+// @rule [cf.for.1]
+// @stage run
+// @expect pass
+// @hint pass Int.range directly as the for iterable to preserve constant-space iteration
+// @why Direct Int.range in a for head avoids materializing a billion-element list.
+
+pure fn first_above_ten(): Int {
+  for i in Int.range(start: 0, end: 1_000_000_000) with acc = -1 {
+    if i > 10 {
+      break i
+    }
+    acc
+  }
+}
+
+pure fn scenario(): Bool {
+  first_above_ten() == 11
+}

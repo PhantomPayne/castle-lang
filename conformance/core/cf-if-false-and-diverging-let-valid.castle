@@ -1,0 +1,30 @@
+// @scenario Code after if false stays reachable and a guard else ending in diverging let is Never
+// @rule [cf.unreachable.1]
+// @rule [cf.guard.1]
+// @rule [fn.bindings.1]
+// @stage run
+// @expect pass
+// @hint keep reachability strictly type-based with no constant folding
+// @why A block ending in a diverging let has type Never, satisfying guard's mandatory divergence.
+
+error Missing
+
+pure fn require_positive(n: Int): Int raises Missing {
+  if false {
+    let _ = 0
+  }
+  guard n > 0 else {
+    let _ = raise Missing
+  }
+  n
+}
+
+pure fn scenario(): Bool {
+  let ok = try require_positive(3) {
+    Missing => -1
+  }
+  let bad = try require_positive(0) {
+    Missing => -1
+  }
+  ok == 3 && bad == -1
+}

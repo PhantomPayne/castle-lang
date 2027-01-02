@@ -20,8 +20,8 @@ Canonical terminology for Castle specifications and diagnostics.
 | `Never` | The bottom type inhabited by diverging expressions that never produce a value |
 | `newtype` | A nominal single-field wrapper type with positional construction and `.value` unwrap |
 | `Option` | The built-in 2-case nominal variant `Option<T>` with cases `.Some(value: T)` and `.None` |
-| `path narrowing` | Type refinement of an immutable local root followed by record-field selections after a positive `is .Case` test |
-| `pipe` | The `\|>` operator evaluating its left operand first and binding it to parameter 0 of the right-hand call (for example, `m \|> Map.get(key: k)`) |
+| `path narrowing` | Binding-attached type refinement of an immutable local root followed by record-field selections after a positive `is .Case` test in `if` or `guard` |
+| `pipe` | The `\|>` operator evaluating its left operand first and piping it into parameter 0 of a call (`m \|> Map.get(key: k)`) or as the iterable of a `for` loop (`xs \|> for x { ... }`) |
 | `pure function` | A function declared `pure fn` with empty named reach and zero open callback parameters (may declare `raises`, [cap.pure.1]) |
 | `record` | A nominal immutable collection of named, typed fields |
 | `spread` | The `...base` clause inside a same-type record update literal |

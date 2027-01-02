@@ -1,0 +1,56 @@
+// @scenario Bare return, break acc, and continue acc work as single-statement match and try arms
+// @rule [cf.jumps.1]
+// @rule [errors.handle.1]
+// @stage run
+// @expect pass
+// @hint end bare return, break, or continue with a newline or closing brace
+// @why Diverging statements are valid directly as match and try handler arm bodies.
+
+variant Step {
+  Skip,
+  Stop,
+  Keep,
+}
+
+error BadStep
+
+pure fn check_step(s: Step): Int raises BadStep {
+  match s {
+    .Skip => raise BadStep
+    .Stop => -1
+    .Keep => 1
+  }
+}
+
+pure fn run_steps(steps: List<Step>): Int {
+  for s in steps with acc = 0 {
+    match s {
+      .Skip => continue acc
+      .Stop => break acc
+      .Keep => acc + 1
+    }
+  }
+}
+
+pure fn run_try_skip(steps: List<Step>): Int {
+  for s in steps with acc = 0 {
+    let delta = try check_step(s) {
+      BadStep => continue acc
+    }
+    acc + delta + 10
+  }
+}
+
+pure fn void_early(flag: Bool): Void {
+  match flag {
+    true => return
+    false => {}
+  }
+}
+
+pure fn scenario(): Bool {
+  void_early(true)
+  void_early(false)
+  run_steps([.Keep, .Skip, .Keep, .Stop, .Keep]) == 2
+    && run_try_skip([.Keep, .Skip, .Stop]) == 20
+}
